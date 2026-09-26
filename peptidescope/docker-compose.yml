@@ -1,0 +1,55 @@
+# PeptideScope: web app + Neo4j knowledge graph + local LLM (llama.cpp), one command:
+#   docker compose up -d        then open http://<host>:8000
+# Put these in ./models before the first start (see README):
+#   models/best_finetuned_encoder.pt
+#   models/vector_db/swissprot_finetuned.faiss, models/vector_db/ids.json
+#   models/llm/Qwen3-4B-Q4_K_M.gguf
+#   models/neo4j-global-kg.dump        (GitHub release v1.0 of global-knowledge-graph)
+services:
+  neo4j-load:          # one-shot: load the KG dump into the volume on first start
+    image: neo4j:5-community
+    volumes: [neo4j-data:/data, ./models:/models:ro]
+    entrypoint: ["bash", "-c", "if [ -d /data/databases/neo4j ]; then echo 'KG already loaded'; else mkdir -p /tmp/d && cp /models/neo4j-global-kg.dump /tmp/d/neo4j.dump && neo4j-admin database load neo4j --from-path=/tmp/d --overwrite-destination; fi"]
+    restart: "no"
+
+  neo4j:
+    image: neo4j:5-community
+    depends_on: { neo4j-load: { condition: service_completed_successfully } }
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-kgpassword123}
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512M
+    volumes: [neo4j-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p $${NEO4J_AUTH#neo4j/} 'RETURN 1' || exit 1"]
+      interval: 10s
+      retries: 30
+    restart: unless-stopped
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: ["-m", "/models/llm/Qwen3-4B-Q4_K_M.gguf", "--alias", "qwen3-4b", "--host", "0.0.0.0",
+              "--port", "8080", "-c", "8192", "-np", "1", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--jinja"]
+    volumes: [./models:/models:ro]
+    profiles: ["local-llm"]      # skip when LLM_PROVIDER is groq/gemini/openrouter
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      NEO4J_URI: neo4j://neo4j:7687
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:8080/v1}
+      ENCODER_CHECKPOINT: /models/best_finetuned_encoder.pt
+      FAISS_INDEX: /models/vector_db/swissprot_finetuned.faiss
+      FAISS_IDS: /models/vector_db/ids.json
+      CACHE_DB: /data/cache.sqlite
+      USERS_FILE: /data/users.json
+    volumes: [./models:/models, app-data:/data]
+    ports: ["8000:8000"]
+    depends_on: { neo4j: { condition: service_healthy } }
+    restart: unless-stopped
+
+volumes:
+  neo4j-data:
+  app-data:

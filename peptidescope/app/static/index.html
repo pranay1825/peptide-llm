@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeptideScope</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+
+<!-- Sign in -->
+<section id="login" class="login" hidden>
+  <form id="login-form" class="login-card">
+    <h1 class="brand">Peptide<span>Scope</span></h1>
+    <p class="muted">Evidence-grounded function annotation for peptide sequences.</p>
+    <label for="lu">Username</label>
+    <input id="lu" autocomplete="username" required>
+    <label for="lp">Password</label>
+    <input id="lp" type="password" autocomplete="current-password" required>
+    <p id="login-error" class="error" hidden></p>
+    <button class="primary" type="submit">Sign in</button>
+    <p class="muted small">Ask the lab admin for an account.</p>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <h1 class="brand">Peptide<span>Scope</span></h1>
+    <div class="status" id="status" aria-label="System status"></div>
+    <div class="user">
+      <span id="who"></span>
+      <button id="logout" class="ghost small">Sign out</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side">
+      <form id="query-form" class="panel">
+        <div class="field">
+          <label for="seq">Peptide sequence <span class="muted">(plain or FASTA)</span></label>
+          <textarea id="seq" rows="6" spellcheck="false" required>MKTLLLTLVVVTIVCLDLGY</textarea>
+          <div class="examples" id="examples"></div>
+        </div>
+        <div class="field">
+          <label for="question">Question</label>
+          <textarea id="question" rows="3">What functional annotation is most strongly supported for this peptide?</textarea>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="topk">Neighbours (top-k)</label>
+            <input id="topk" type="number" min="1" max="50" value="10">
+          </div>
+          <button id="run" class="primary" type="submit">Annotate</button>
+        </div>
+      </form>
+
+      <section class="panel history">
+        <h2>Recent runs</h2>
+        <ul id="history"><li class="muted small">No runs yet.</li></ul>
+      </section>
+    </aside>
+
+    <main class="main">
+      <ol class="stages" id="stages">
+        <li data-stage="matches"><b>Embed + FAISS</b><span>fine-tuned ESM-2 · cosine search</span></li>
+        <li data-stage="go_terms"><b>Knowledge graph</b><span>GO terms ranked by support</span></li>
+        <li data-stage="evidence"><b>Literature</b><span>UniProt + PubMed</span></li>
+        <li data-stage="llm"><b>LLM synthesis</b><span id="llm-name">evidence-only answer</span></li>
+      </ol>
+
+      <div id="banner" class="banner" hidden></div>
+
+      <section class="panel answer">
+        <div class="answer-head">
+          <h2>Annotation</h2>
+          <span id="run-meta" class="muted small"></span>
+        </div>
+        <div id="answer" class="md"><p class="muted">Paste a sequence and choose <b>Annotate</b>. The answer is written only from the retrieved evidence shown below it.</p></div>
+        <div id="chat" class="chat" hidden>
+          <div id="chat-log"></div>
+          <form id="chat-form" class="chat-form">
+            <label for="chat-input" class="sr">Ask a follow-up question</label>
+            <input id="chat-input" placeholder="Ask a follow-up about this peptide's evidence…" autocomplete="off">
+            <button class="primary" type="submit">Ask</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel evidence">
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="go" aria-selected="true">GO candidates <span id="n-go" class="count"></span></button>
+          <button role="tab" data-tab="proteins" aria-selected="false">Neighbours <span id="n-prot" class="count"></span></button>
+          <button role="tab" data-tab="lit" aria-selected="false">Literature <span id="n-lit" class="count"></span></button>
+          <button role="tab" data-tab="graph" aria-selected="false">Evidence graph</button>
+          <button role="tab" data-tab="prompt" aria-selected="false">Prompt</button>
+        </div>
+        <div class="tab" id="tab-go">
+          <p class="note">Support = how many retrieved neighbours carry the term in Swiss-Prot. It is a count, not a probability.
+            <span class="code exp">EXP</span> experimental · <span class="code cur">ISS</span> curated/phylogenetic · <span class="code iea">IEA</span> electronic</p>
+          <div class="scroll"><table id="go-table"><thead><tr><th>GO term</th><th>Aspect</th><th class="num">Support</th><th class="num">Max cos</th><th>Supporting proteins · evidence</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="tab" id="tab-proteins" hidden>
+          <div class="scroll"><table id="prot-table"><thead><tr><th class="num">#</th><th>UniProt</th><th>Cosine</th><th>Protein</th><th>Organism</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="tab" id="tab-lit" hidden><ol id="lit-list" class="lit"></ol></div>
+        <div class="tab" id="tab-graph" hidden><div id="graph"></div><p class="note">Query → retrieved neighbours → their top-supported GO terms. Click a node to open it.</p></div>
+        <div class="tab" id="tab-prompt" hidden><pre id="prompt" class="prompt">Run an annotation to see the exact evidence sent to the model.</pre></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

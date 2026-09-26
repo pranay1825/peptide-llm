@@ -1,0 +1,174 @@
+"""Step 6: UniProt records for retrieved proteins + PubMed abstracts, with a SQLite cache.
+
+PubMed IDs come from UniProt's own curated citation cross-references (not a keyword
+search), exactly as in step6_literature_retrieval.py.
+"""
+
+import asyncio
+import json
+import logging
+import sqlite3
+import threading
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import httpx
+
+from .config import settings
+
+log = logging.getLogger(__name__)
+
+UNIPROT_URL = "https://rest.uniprot.org/uniprotkb/{}.json"
+EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+HEADERS = {"User-Agent": "peptide-rag-app/0.1 (+https://github.com/pranay1825)"}
+CACHE_TTL = 30 * 24 * 3600
+
+
+class Cache:
+    def __init__(self, path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, t REAL)")
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            row = self.db.execute("SELECT v, t FROM kv WHERE k = ?", (key,)).fetchone()
+        if row and time.time() - row[1] < CACHE_TTL:
+            return json.loads(row[0])
+        return None
+
+    def put(self, key, value):
+        with self.lock:
+            self.db.execute("REPLACE INTO kv VALUES (?, ?, ?)", (key, json.dumps(value), time.time()))
+            self.db.commit()
+
+
+cache = Cache(settings.cache_db)
+
+
+def parse_uniprot(acc, d):
+    go = []
+    for x in d.get("uniProtKBCrossReferences", []):
+        if x.get("database") == "GO":
+            p = {z.get("key"): z.get("value") for z in x.get("properties", [])}
+            go.append({"go_id": x.get("id"), "term": p.get("GoTerm"),
+                       "evidence": p.get("GoEvidenceType")})
+    pmids = []
+    for ref in d.get("references", []):
+        for x in ref.get("citation", {}).get("citationCrossReferences", []):
+            if x.get("database") == "PubMed" and x.get("id"):
+                pmids.append(str(x["id"]))
+    genes = []
+    for g in d.get("genes", []):
+        for k in ("geneName", "orderedLocusNames", "orfNames"):
+            v = g.get(k)
+            if isinstance(v, dict) and v.get("value"):
+                genes.append(v["value"])
+            elif isinstance(v, list):
+                genes += [z["value"] for z in v if isinstance(z, dict) and z.get("value")]
+    functions, pathways = [], []
+    for c in d.get("comments", []):
+        vals = [x.get("value") for x in c.get("texts", []) if x.get("value")]
+        if c.get("commentType") == "FUNCTION":
+            functions += vals
+        if c.get("commentType") == "PATHWAY":
+            pathways += vals
+    desc = d.get("proteinDescription", {})
+    name = (desc.get("recommendedName") or {}).get("fullName", {}).get("value")
+    if not name:
+        sub = desc.get("submissionNames") or [{}]
+        name = sub[0].get("fullName", {}).get("value")
+    return {
+        "uniprot_id": acc,
+        "protein_name": name,
+        "gene_names": list(dict.fromkeys(genes)),
+        "organism": d.get("organism", {}).get("scientificName"),
+        "function": functions,
+        "pathways": list(dict.fromkeys(pathways)),
+        "go_terms": go,
+        "pubmed_ids": list(dict.fromkeys(pmids)),
+    }
+
+
+async def fetch_uniprot(client, acc, sem):
+    key = f"uniprot:{acc}"
+    if (hit := cache.get(key)) is not None:
+        return hit
+    async with sem:
+        try:
+            r = await client.get(UNIPROT_URL.format(acc))
+            r.raise_for_status()
+            rec = parse_uniprot(acc, r.json())
+            cache.put(key, rec)
+            return rec
+        except Exception as e:
+            log.warning("UniProt %s failed: %s", acc, e)
+            return {"uniprot_id": acc, "error": str(e), "go_terms": [], "pubmed_ids": []}
+
+
+def parse_pubmed(xml_text):
+    out = []
+    for a in ET.fromstring(xml_text).findall(".//PubmedArticle"):
+        doi = None
+        for x in a.findall(".//ArticleId"):
+            if x.attrib.get("IdType") == "doi":
+                doi = x.text
+        out.append({
+            "pmid": a.findtext(".//PMID"),
+            "title": "".join(a.find(".//ArticleTitle").itertext()) if a.find(".//ArticleTitle") is not None else "",
+            "abstract": " ".join("".join(x.itertext()).strip() for x in a.findall(".//AbstractText")) or None,
+            "journal": a.findtext(".//Journal/Title"),
+            "year": a.findtext(".//PubDate/Year") or a.findtext(".//PubDate/MedlineDate"),
+            "doi": doi,
+        })
+    return out
+
+
+async def fetch_pubmed(client, pmids):
+    records, todo = {}, []
+    for p in pmids:
+        hit = cache.get(f"pubmed:{p}")
+        if hit is not None:
+            records[p] = hit
+        else:
+            todo.append(p)
+    for i in range(0, len(todo), 100):
+        params = {"db": "pubmed", "id": ",".join(todo[i:i + 100]), "retmode": "xml",
+                  "tool": "peptide-rag-app"}
+        if settings.ncbi_email:
+            params["email"] = settings.ncbi_email
+        if settings.ncbi_api_key:
+            params["api_key"] = settings.ncbi_api_key
+        try:
+            r = await client.get(EFETCH_URL, params=params)
+            r.raise_for_status()
+            for rec in parse_pubmed(r.text):
+                records[rec["pmid"]] = rec
+                cache.put(f"pubmed:{rec['pmid']}", rec)
+        except Exception as e:
+            log.warning("PubMed efetch failed: %s", e)
+        await asyncio.sleep(0.34)   # NCBI: max 3 requests/s without an API key
+    return [records[p] for p in pmids if p in records]
+
+
+async def gather(uniprot_ids):
+    """Return (protein records by id, PubMed records mapped to their proteins)."""
+    sem = asyncio.Semaphore(4)
+    async with httpx.AsyncClient(timeout=30, headers=HEADERS, follow_redirects=True) as client:
+        recs = await asyncio.gather(*(fetch_uniprot(client, a, sem) for a in uniprot_ids))
+        proteins = {r["uniprot_id"]: r for r in recs}
+
+        # Keep the literature focused: PMIDs cited by the most retrieved proteins first,
+        # then by retrieval rank, capped at MAX_PUBMED_RECORDS.
+        cited_by = {}
+        for acc in uniprot_ids:
+            for p in proteins[acc].get("pubmed_ids", []):
+                cited_by.setdefault(p, []).append(acc)
+        order = sorted(cited_by, key=lambda p: (-len(cited_by[p]), uniprot_ids.index(cited_by[p][0])))
+        chosen = order[: settings.max_pubmed_records]
+        articles = await fetch_pubmed(client, chosen)
+    for a in articles:
+        a["proteins"] = cited_by.get(a["pmid"], [])
+    return proteins, articles

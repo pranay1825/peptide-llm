@@ -1,0 +1,2306 @@
+{
+  "n": {
+    "all queries": 6024,
+    "peptides <= 50 aa": 1137,
+    "proteins > 50 aa": 4887,
+    "identity no detectable homolog": 327,
+    "peptides, identity no detectable homolog": 229,
+    "identity < 30%": 29,
+    "peptides, identity < 30%": 0,
+    "identity 30-50%": 332,
+    "peptides, identity 30-50%": 6,
+    "identity 50-90%": 1884,
+    "peptides, identity 50-90%": 215,
+    "identity >= 90%": 3452,
+    "peptides, identity >= 90%": 687
+  },
+  "results": {
+    "all queries": {
+      "naive": {
+        "BP": {
+          "fmax": 0.3793,
+          "threshold": 0.19,
+          "aupr": 0.2499,
+          "coverage": 1.0,
+          "n": 4956
+        },
+        "MF": {
+          "fmax": 0.3101,
+          "threshold": 0.09,
+          "aupr": 0.2587,
+          "coverage": 1.0,
+          "n": 5025
+        },
+        "CC": {
+          "fmax": 0.5457,
+          "threshold": 0.31,
+          "aupr": 0.4634,
+          "coverage": 1.0,
+          "n": 5113
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.8429,
+          "threshold": 0.47,
+          "aupr": 0.7208,
+          "coverage": 0.9483,
+          "n": 4956
+        },
+        "MF": {
+          "fmax": 0.8909,
+          "threshold": 0.44,
+          "aupr": 0.8981,
+          "coverage": 0.9656,
+          "n": 5025
+        },
+        "CC": {
+          "fmax": 0.8564,
+          "threshold": 0.51,
+          "aupr": 0.8261,
+          "coverage": 0.9364,
+          "n": 5113
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.8898,
+          "threshold": 0.21,
+          "aupr": 0.8816,
+          "coverage": 0.998,
+          "n": 4956
+        },
+        "MF": {
+          "fmax": 0.9226,
+          "threshold": 0.31,
+          "aupr": 0.9672,
+          "coverage": 0.9982,
+          "n": 5025
+        },
+        "CC": {
+          "fmax": 0.9216,
+          "threshold": 0.21,
+          "aupr": 0.9352,
+          "coverage": 0.9978,
+          "n": 5113
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.9037,
+          "threshold": 0.21,
+          "aupr": 0.8923,
+          "coverage": 0.997,
+          "n": 4956
+        },
+        "MF": {
+          "fmax": 0.9343,
+          "threshold": 0.21,
+          "aupr": 0.971,
+          "coverage": 0.9978,
+          "n": 5025
+        },
+        "CC": {
+          "fmax": 0.9325,
+          "threshold": 0.31,
+          "aupr": 0.94,
+          "coverage": 0.9977,
+          "n": 5113
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.8549,
+          "threshold": 0.13,
+          "aupr": 0.7984,
+          "coverage": 0.998,
+          "n": 4956
+        },
+        "MF": {
+          "fmax": 0.892,
+          "threshold": 0.2,
+          "aupr": 0.9373,
+          "coverage": 0.9996,
+          "n": 5025
+        },
+        "CC": {
+          "fmax": 0.9071,
+          "threshold": 0.19,
+          "aupr": 0.9064,
+          "coverage": 1.0,
+          "n": 5113
+        }
+      }
+    },
+    "peptides <= 50 aa": {
+      "naive": {
+        "BP": {
+          "fmax": 0.3789,
+          "threshold": 0.25,
+          "aupr": 0.2472,
+          "coverage": 1.0,
+          "n": 868
+        },
+        "MF": {
+          "fmax": 0.12,
+          "threshold": 0.08,
+          "aupr": 0.0537,
+          "coverage": 1.0,
+          "n": 644
+        },
+        "CC": {
+          "fmax": 0.4879,
+          "threshold": 0.23,
+          "aupr": 0.4116,
+          "coverage": 1.0,
+          "n": 1018
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.8047,
+          "threshold": 0.54,
+          "aupr": 0.489,
+          "coverage": 0.7615,
+          "n": 868
+        },
+        "MF": {
+          "fmax": 0.7956,
+          "threshold": 0.6,
+          "aupr": 0.604,
+          "coverage": 0.778,
+          "n": 644
+        },
+        "CC": {
+          "fmax": 0.7948,
+          "threshold": 0.53,
+          "aupr": 0.8511,
+          "coverage": 0.7407,
+          "n": 1018
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.8898,
+          "threshold": 0.21,
+          "aupr": 0.8579,
+          "coverage": 0.9965,
+          "n": 868
+        },
+        "MF": {
+          "fmax": 0.824,
+          "threshold": 0.21,
+          "aupr": 0.7548,
+          "coverage": 0.9907,
+          "n": 644
+        },
+        "CC": {
+          "fmax": 0.9185,
+          "threshold": 0.21,
+          "aupr": 0.9508,
+          "coverage": 0.9961,
+          "n": 1018
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.8997,
+          "threshold": 0.21,
+          "aupr": 0.859,
+          "coverage": 0.9942,
+          "n": 868
+        },
+        "MF": {
+          "fmax": 0.8331,
+          "threshold": 0.11,
+          "aupr": 0.772,
+          "coverage": 0.9922,
+          "n": 644
+        },
+        "CC": {
+          "fmax": 0.9347,
+          "threshold": 0.21,
+          "aupr": 0.9533,
+          "coverage": 0.9971,
+          "n": 1018
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.8586,
+          "threshold": 0.14,
+          "aupr": 0.7993,
+          "coverage": 0.9988,
+          "n": 868
+        },
+        "MF": {
+          "fmax": 0.7817,
+          "threshold": 0.12,
+          "aupr": 0.7159,
+          "coverage": 1.0,
+          "n": 644
+        },
+        "CC": {
+          "fmax": 0.9248,
+          "threshold": 0.24,
+          "aupr": 0.9483,
+          "coverage": 1.0,
+          "n": 1018
+        }
+      }
+    },
+    "proteins > 50 aa": {
+      "naive": {
+        "BP": {
+          "fmax": 0.3763,
+          "threshold": 0.17,
+          "aupr": 0.2548,
+          "coverage": 1.0,
+          "n": 4088
+        },
+        "MF": {
+          "fmax": 0.3366,
+          "threshold": 0.09,
+          "aupr": 0.2851,
+          "coverage": 1.0,
+          "n": 4381
+        },
+        "CC": {
+          "fmax": 0.5742,
+          "threshold": 0.31,
+          "aupr": 0.4787,
+          "coverage": 1.0,
+          "n": 4095
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.8499,
+          "threshold": 0.47,
+          "aupr": 0.7419,
+          "coverage": 0.988,
+          "n": 4088
+        },
+        "MF": {
+          "fmax": 0.9043,
+          "threshold": 0.44,
+          "aupr": 0.9164,
+          "coverage": 0.9932,
+          "n": 4381
+        },
+        "CC": {
+          "fmax": 0.8705,
+          "threshold": 0.5,
+          "aupr": 0.8136,
+          "coverage": 0.9851,
+          "n": 4095
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.8897,
+          "threshold": 0.21,
+          "aupr": 0.884,
+          "coverage": 0.9983,
+          "n": 4088
+        },
+        "MF": {
+          "fmax": 0.9369,
+          "threshold": 0.31,
+          "aupr": 0.9773,
+          "coverage": 0.9993,
+          "n": 4381
+        },
+        "CC": {
+          "fmax": 0.9224,
+          "threshold": 0.21,
+          "aupr": 0.9299,
+          "coverage": 0.9983,
+          "n": 4095
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.9045,
+          "threshold": 0.21,
+          "aupr": 0.8956,
+          "coverage": 0.9976,
+          "n": 4088
+        },
+        "MF": {
+          "fmax": 0.9487,
+          "threshold": 0.21,
+          "aupr": 0.9804,
+          "coverage": 0.9986,
+          "n": 4381
+        },
+        "CC": {
+          "fmax": 0.9323,
+          "threshold": 0.31,
+          "aupr": 0.9354,
+          "coverage": 0.9978,
+          "n": 4095
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.854,
+          "threshold": 0.13,
+          "aupr": 0.7984,
+          "coverage": 0.9978,
+          "n": 4088
+        },
+        "MF": {
+          "fmax": 0.9082,
+          "threshold": 0.2,
+          "aupr": 0.9473,
+          "coverage": 0.9995,
+          "n": 4381
+        },
+        "CC": {
+          "fmax": 0.9037,
+          "threshold": 0.19,
+          "aupr": 0.8935,
+          "coverage": 1.0,
+          "n": 4095
+        }
+      }
+    },
+    "identity no detectable homolog": {
+      "naive": {
+        "BP": {
+          "fmax": 0.2415,
+          "threshold": 0.13,
+          "aupr": 0.1163,
+          "coverage": 1.0,
+          "n": 191
+        },
+        "MF": {
+          "fmax": 0.1943,
+          "threshold": 0.23,
+          "aupr": 0.1159,
+          "coverage": 1.0,
+          "n": 166
+        },
+        "CC": {
+          "fmax": 0.507,
+          "threshold": 0.63,
+          "aupr": 0.3984,
+          "coverage": 1.0,
+          "n": 262
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.1501,
+          "threshold": 0.26,
+          "aupr": 0.0608,
+          "coverage": 0.1152,
+          "n": 191
+        },
+        "MF": {
+          "fmax": 0.172,
+          "threshold": 0.27,
+          "aupr": 0.0998,
+          "coverage": 0.1205,
+          "n": 166
+        },
+        "CC": {
+          "fmax": 0.1311,
+          "threshold": 0.26,
+          "aupr": 0.0699,
+          "coverage": 0.084,
+          "n": 262
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.5302,
+          "threshold": 0.11,
+          "aupr": 0.3844,
+          "coverage": 0.9895,
+          "n": 191
+        },
+        "MF": {
+          "fmax": 0.4388,
+          "threshold": 0.11,
+          "aupr": 0.2949,
+          "coverage": 0.9759,
+          "n": 166
+        },
+        "CC": {
+          "fmax": 0.7799,
+          "threshold": 0.21,
+          "aupr": 0.5497,
+          "coverage": 0.9962,
+          "n": 262
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.5627,
+          "threshold": 0.11,
+          "aupr": 0.4087,
+          "coverage": 0.9686,
+          "n": 191
+        },
+        "MF": {
+          "fmax": 0.5101,
+          "threshold": 0.11,
+          "aupr": 0.3334,
+          "coverage": 0.9699,
+          "n": 166
+        },
+        "CC": {
+          "fmax": 0.7927,
+          "threshold": 0.21,
+          "aupr": 0.602,
+          "coverage": 0.9885,
+          "n": 262
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.4978,
+          "threshold": 0.05,
+          "aupr": 0.3858,
+          "coverage": 0.9843,
+          "n": 191
+        },
+        "MF": {
+          "fmax": 0.4605,
+          "threshold": 0.06,
+          "aupr": 0.3176,
+          "coverage": 1.0,
+          "n": 166
+        },
+        "CC": {
+          "fmax": 0.8048,
+          "threshold": 0.16,
+          "aupr": 0.6331,
+          "coverage": 1.0,
+          "n": 262
+        }
+      }
+    },
+    "peptides, identity no detectable homolog": {
+      "naive": {
+        "BP": {
+          "fmax": 0.2227,
+          "threshold": 0.13,
+          "aupr": 0.1017,
+          "coverage": 1.0,
+          "n": 129
+        },
+        "MF": {
+          "fmax": 0.1847,
+          "threshold": 0.23,
+          "aupr": 0.0889,
+          "coverage": 1.0,
+          "n": 121
+        },
+        "CC": {
+          "fmax": 0.5754,
+          "threshold": 0.63,
+          "aupr": 0.394,
+          "coverage": 1.0,
+          "n": 183
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.0,
+          "threshold": null,
+          "aupr": 0.0,
+          "coverage": 0.0,
+          "n": 129
+        },
+        "MF": {
+          "fmax": 0.0164,
+          "threshold": 0.01,
+          "aupr": 0.0015,
+          "coverage": 0.0083,
+          "n": 121
+        },
+        "CC": {
+          "fmax": 0.0,
+          "threshold": null,
+          "aupr": 0.0,
+          "coverage": 0.0,
+          "n": 183
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.6075,
+          "threshold": 0.31,
+          "aupr": 0.4831,
+          "coverage": 0.9922,
+          "n": 129
+        },
+        "MF": {
+          "fmax": 0.4416,
+          "threshold": 0.11,
+          "aupr": 0.2362,
+          "coverage": 0.9669,
+          "n": 121
+        },
+        "CC": {
+          "fmax": 0.8178,
+          "threshold": 0.21,
+          "aupr": 0.5644,
+          "coverage": 0.9945,
+          "n": 183
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.6375,
+          "threshold": 0.11,
+          "aupr": 0.5187,
+          "coverage": 0.9845,
+          "n": 129
+        },
+        "MF": {
+          "fmax": 0.4712,
+          "threshold": 0.11,
+          "aupr": 0.2202,
+          "coverage": 0.9752,
+          "n": 121
+        },
+        "CC": {
+          "fmax": 0.8427,
+          "threshold": 0.21,
+          "aupr": 0.6311,
+          "coverage": 0.9891,
+          "n": 183
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.5572,
+          "threshold": 0.04,
+          "aupr": 0.473,
+          "coverage": 0.9922,
+          "n": 129
+        },
+        "MF": {
+          "fmax": 0.4389,
+          "threshold": 0.06,
+          "aupr": 0.2376,
+          "coverage": 1.0,
+          "n": 121
+        },
+        "CC": {
+          "fmax": 0.8431,
+          "threshold": 0.11,
+          "aupr": 0.6437,
+          "coverage": 1.0,
+          "n": 183
+        }
+      }
+    },
+    "identity < 30%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.2497,
+          "threshold": 0.13,
+          "aupr": 0.1909,
+          "coverage": 1.0,
+          "n": 27
+        },
+        "MF": {
+          "fmax": 0.2597,
+          "threshold": 0.24,
+          "aupr": 0.171,
+          "coverage": 1.0,
+          "n": 21
+        },
+        "CC": {
+          "fmax": 0.5372,
+          "threshold": 0.11,
+          "aupr": 0.4007,
+          "coverage": 1.0,
+          "n": 22
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.5761,
+          "threshold": 0.26,
+          "aupr": 0.3076,
+          "coverage": 0.9259,
+          "n": 27
+        },
+        "MF": {
+          "fmax": 0.7943,
+          "threshold": 0.26,
+          "aupr": 0.5389,
+          "coverage": 0.9524,
+          "n": 21
+        },
+        "CC": {
+          "fmax": 0.7204,
+          "threshold": 0.23,
+          "aupr": 0.5496,
+          "coverage": 1.0,
+          "n": 22
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.4882,
+          "threshold": 0.11,
+          "aupr": 0.2951,
+          "coverage": 1.0,
+          "n": 27
+        },
+        "MF": {
+          "fmax": 0.6868,
+          "threshold": 0.21,
+          "aupr": 0.554,
+          "coverage": 1.0,
+          "n": 21
+        },
+        "CC": {
+          "fmax": 0.7314,
+          "threshold": 0.21,
+          "aupr": 0.6662,
+          "coverage": 1.0,
+          "n": 22
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.5591,
+          "threshold": 0.21,
+          "aupr": 0.4036,
+          "coverage": 1.0,
+          "n": 27
+        },
+        "MF": {
+          "fmax": 0.6917,
+          "threshold": 0.21,
+          "aupr": 0.666,
+          "coverage": 1.0,
+          "n": 21
+        },
+        "CC": {
+          "fmax": 0.8485,
+          "threshold": 0.21,
+          "aupr": 0.734,
+          "coverage": 1.0,
+          "n": 22
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.5182,
+          "threshold": 0.06,
+          "aupr": 0.43,
+          "coverage": 1.0,
+          "n": 27
+        },
+        "MF": {
+          "fmax": 0.597,
+          "threshold": 0.04,
+          "aupr": 0.7632,
+          "coverage": 1.0,
+          "n": 21
+        },
+        "CC": {
+          "fmax": 0.8024,
+          "threshold": 0.11,
+          "aupr": 0.7255,
+          "coverage": 1.0,
+          "n": 22
+        }
+      }
+    },
+    "identity 30-50%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.3157,
+          "threshold": 0.13,
+          "aupr": 0.213,
+          "coverage": 1.0,
+          "n": 272
+        },
+        "MF": {
+          "fmax": 0.325,
+          "threshold": 0.18,
+          "aupr": 0.2702,
+          "coverage": 1.0,
+          "n": 272
+        },
+        "CC": {
+          "fmax": 0.5475,
+          "threshold": 0.17,
+          "aupr": 0.4487,
+          "coverage": 1.0,
+          "n": 261
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.7447,
+          "threshold": 0.34,
+          "aupr": 0.4771,
+          "coverage": 1.0,
+          "n": 272
+        },
+        "MF": {
+          "fmax": 0.8231,
+          "threshold": 0.32,
+          "aupr": 0.7576,
+          "coverage": 1.0,
+          "n": 272
+        },
+        "CC": {
+          "fmax": 0.7881,
+          "threshold": 0.33,
+          "aupr": 0.6377,
+          "coverage": 0.9962,
+          "n": 261
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.7157,
+          "threshold": 0.21,
+          "aupr": 0.6467,
+          "coverage": 0.9963,
+          "n": 272
+        },
+        "MF": {
+          "fmax": 0.8069,
+          "threshold": 0.31,
+          "aupr": 0.8619,
+          "coverage": 0.9963,
+          "n": 272
+        },
+        "CC": {
+          "fmax": 0.7952,
+          "threshold": 0.21,
+          "aupr": 0.7311,
+          "coverage": 0.9885,
+          "n": 261
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.7711,
+          "threshold": 0.21,
+          "aupr": 0.7274,
+          "coverage": 0.9926,
+          "n": 272
+        },
+        "MF": {
+          "fmax": 0.8675,
+          "threshold": 0.31,
+          "aupr": 0.914,
+          "coverage": 0.9963,
+          "n": 272
+        },
+        "CC": {
+          "fmax": 0.8256,
+          "threshold": 0.21,
+          "aupr": 0.7973,
+          "coverage": 0.9923,
+          "n": 261
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.6914,
+          "threshold": 0.12,
+          "aupr": 0.6171,
+          "coverage": 0.9926,
+          "n": 272
+        },
+        "MF": {
+          "fmax": 0.7892,
+          "threshold": 0.2,
+          "aupr": 0.8417,
+          "coverage": 1.0,
+          "n": 272
+        },
+        "CC": {
+          "fmax": 0.7897,
+          "threshold": 0.1,
+          "aupr": 0.7199,
+          "coverage": 1.0,
+          "n": 261
+        }
+      }
+    },
+    "peptides, identity 30-50%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.105,
+          "threshold": 0.08,
+          "aupr": 0.0547,
+          "coverage": 1.0,
+          "n": 2
+        },
+        "MF": {
+          "fmax": 0.5,
+          "threshold": 0.55,
+          "aupr": 0.3733,
+          "coverage": 1.0,
+          "n": 1
+        },
+        "CC": {
+          "fmax": 0.3729,
+          "threshold": 0.63,
+          "aupr": 0.2905,
+          "coverage": 1.0,
+          "n": 6
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.8493,
+          "threshold": 0.45,
+          "aupr": 0.9903,
+          "coverage": 1.0,
+          "n": 2
+        },
+        "MF": {
+          "fmax": 0.2353,
+          "threshold": 0.42,
+          "aupr": 0.1083,
+          "coverage": 1.0,
+          "n": 1
+        },
+        "CC": {
+          "fmax": 0.8416,
+          "threshold": 0.01,
+          "aupr": 0.5465,
+          "coverage": 0.8333,
+          "n": 6
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.875,
+          "threshold": 0.51,
+          "aupr": 0.8957,
+          "coverage": 1.0,
+          "n": 2
+        },
+        "MF": {
+          "fmax": 0.2353,
+          "threshold": 0.01,
+          "aupr": 0.3333,
+          "coverage": 1.0,
+          "n": 1
+        },
+        "CC": {
+          "fmax": 0.5411,
+          "threshold": 0.01,
+          "aupr": 0.2786,
+          "coverage": 1.0,
+          "n": 6
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.8415,
+          "threshold": 0.41,
+          "aupr": 0.9272,
+          "coverage": 1.0,
+          "n": 2
+        },
+        "MF": {
+          "fmax": 0.0,
+          "threshold": null,
+          "aupr": 0.0,
+          "coverage": 1.0,
+          "n": 1
+        },
+        "CC": {
+          "fmax": 0.7017,
+          "threshold": 0.51,
+          "aupr": 0.5734,
+          "coverage": 1.0,
+          "n": 6
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.9565,
+          "threshold": 0.42,
+          "aupr": 0.9531,
+          "coverage": 1.0,
+          "n": 2
+        },
+        "MF": {
+          "fmax": 0.0741,
+          "threshold": 0.01,
+          "aupr": 0.0167,
+          "coverage": 1.0,
+          "n": 1
+        },
+        "CC": {
+          "fmax": 0.6691,
+          "threshold": 0.07,
+          "aupr": 0.5486,
+          "coverage": 1.0,
+          "n": 6
+        }
+      }
+    },
+    "identity 50-90%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.3827,
+          "threshold": 0.19,
+          "aupr": 0.2641,
+          "coverage": 1.0,
+          "n": 1554
+        },
+        "MF": {
+          "fmax": 0.327,
+          "threshold": 0.09,
+          "aupr": 0.2731,
+          "coverage": 1.0,
+          "n": 1665
+        },
+        "CC": {
+          "fmax": 0.5676,
+          "threshold": 0.31,
+          "aupr": 0.4875,
+          "coverage": 1.0,
+          "n": 1566
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.8811,
+          "threshold": 0.5,
+          "aupr": 0.7093,
+          "coverage": 0.9981,
+          "n": 1554
+        },
+        "MF": {
+          "fmax": 0.9295,
+          "threshold": 0.5,
+          "aupr": 0.8998,
+          "coverage": 0.9988,
+          "n": 1665
+        },
+        "CC": {
+          "fmax": 0.8993,
+          "threshold": 0.5,
+          "aupr": 0.8043,
+          "coverage": 0.9981,
+          "n": 1566
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.8749,
+          "threshold": 0.31,
+          "aupr": 0.8726,
+          "coverage": 0.9987,
+          "n": 1554
+        },
+        "MF": {
+          "fmax": 0.9178,
+          "threshold": 0.31,
+          "aupr": 0.9683,
+          "coverage": 0.9994,
+          "n": 1665
+        },
+        "CC": {
+          "fmax": 0.9035,
+          "threshold": 0.31,
+          "aupr": 0.9117,
+          "coverage": 0.9974,
+          "n": 1566
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.8943,
+          "threshold": 0.31,
+          "aupr": 0.8923,
+          "coverage": 0.9987,
+          "n": 1554
+        },
+        "MF": {
+          "fmax": 0.9303,
+          "threshold": 0.31,
+          "aupr": 0.9729,
+          "coverage": 0.9988,
+          "n": 1665
+        },
+        "CC": {
+          "fmax": 0.9137,
+          "threshold": 0.31,
+          "aupr": 0.918,
+          "coverage": 0.9968,
+          "n": 1566
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.8393,
+          "threshold": 0.13,
+          "aupr": 0.8005,
+          "coverage": 0.9987,
+          "n": 1554
+        },
+        "MF": {
+          "fmax": 0.884,
+          "threshold": 0.22,
+          "aupr": 0.9351,
+          "coverage": 1.0,
+          "n": 1665
+        },
+        "CC": {
+          "fmax": 0.8851,
+          "threshold": 0.19,
+          "aupr": 0.8711,
+          "coverage": 1.0,
+          "n": 1566
+        }
+      }
+    },
+    "peptides, identity 50-90%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.4326,
+          "threshold": 0.25,
+          "aupr": 0.2752,
+          "coverage": 1.0,
+          "n": 150
+        },
+        "MF": {
+          "fmax": 0.1144,
+          "threshold": 0.23,
+          "aupr": 0.0412,
+          "coverage": 1.0,
+          "n": 148
+        },
+        "CC": {
+          "fmax": 0.4986,
+          "threshold": 0.23,
+          "aupr": 0.4376,
+          "coverage": 1.0,
+          "n": 190
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.9154,
+          "threshold": 0.54,
+          "aupr": 0.6991,
+          "coverage": 1.0,
+          "n": 150
+        },
+        "MF": {
+          "fmax": 0.8763,
+          "threshold": 0.53,
+          "aupr": 0.7814,
+          "coverage": 1.0,
+          "n": 148
+        },
+        "CC": {
+          "fmax": 0.9151,
+          "threshold": 0.53,
+          "aupr": 0.8987,
+          "coverage": 1.0,
+          "n": 190
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.8748,
+          "threshold": 0.11,
+          "aupr": 0.8445,
+          "coverage": 0.9933,
+          "n": 150
+        },
+        "MF": {
+          "fmax": 0.8257,
+          "threshold": 0.21,
+          "aupr": 0.8229,
+          "coverage": 1.0,
+          "n": 148
+        },
+        "CC": {
+          "fmax": 0.8831,
+          "threshold": 0.21,
+          "aupr": 0.9081,
+          "coverage": 0.9947,
+          "n": 190
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.8868,
+          "threshold": 0.21,
+          "aupr": 0.8533,
+          "coverage": 0.9933,
+          "n": 150
+        },
+        "MF": {
+          "fmax": 0.8535,
+          "threshold": 0.21,
+          "aupr": 0.8806,
+          "coverage": 1.0,
+          "n": 148
+        },
+        "CC": {
+          "fmax": 0.8977,
+          "threshold": 0.21,
+          "aupr": 0.9182,
+          "coverage": 1.0,
+          "n": 190
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.8399,
+          "threshold": 0.11,
+          "aupr": 0.7621,
+          "coverage": 1.0,
+          "n": 150
+        },
+        "MF": {
+          "fmax": 0.7935,
+          "threshold": 0.28,
+          "aupr": 0.7615,
+          "coverage": 1.0,
+          "n": 148
+        },
+        "CC": {
+          "fmax": 0.8973,
+          "threshold": 0.24,
+          "aupr": 0.8884,
+          "coverage": 1.0,
+          "n": 190
+        }
+      }
+    },
+    "identity >= 90%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.3988,
+          "threshold": 0.19,
+          "aupr": 0.2562,
+          "coverage": 1.0,
+          "n": 2912
+        },
+        "MF": {
+          "fmax": 0.3109,
+          "threshold": 0.09,
+          "aupr": 0.2582,
+          "coverage": 1.0,
+          "n": 2901
+        },
+        "CC": {
+          "fmax": 0.5472,
+          "threshold": 0.31,
+          "aupr": 0.461,
+          "coverage": 1.0,
+          "n": 3002
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.9338,
+          "threshold": 0.9,
+          "aupr": 0.8201,
+          "coverage": 0.9718,
+          "n": 2912
+        },
+        "MF": {
+          "fmax": 0.9632,
+          "threshold": 0.9,
+          "aupr": 0.9398,
+          "coverage": 0.9917,
+          "n": 2901
+        },
+        "CC": {
+          "fmax": 0.9496,
+          "threshold": 0.9,
+          "aupr": 0.9012,
+          "coverage": 0.973,
+          "n": 3002
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.9393,
+          "threshold": 0.21,
+          "aupr": 0.9345,
+          "coverage": 0.9983,
+          "n": 2912
+        },
+        "MF": {
+          "fmax": 0.9604,
+          "threshold": 0.21,
+          "aupr": 0.9869,
+          "coverage": 0.999,
+          "n": 2901
+        },
+        "CC": {
+          "fmax": 0.9558,
+          "threshold": 0.21,
+          "aupr": 0.9721,
+          "coverage": 0.999,
+          "n": 3002
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.9445,
+          "threshold": 0.21,
+          "aupr": 0.9338,
+          "coverage": 0.9983,
+          "n": 2912
+        },
+        "MF": {
+          "fmax": 0.9657,
+          "threshold": 0.21,
+          "aupr": 0.9886,
+          "coverage": 0.999,
+          "n": 2901
+        },
+        "CC": {
+          "fmax": 0.9639,
+          "threshold": 0.31,
+          "aupr": 0.9721,
+          "coverage": 0.9993,
+          "n": 3002
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.9022,
+          "threshold": 0.14,
+          "aupr": 0.833,
+          "coverage": 0.999,
+          "n": 2912
+        },
+        "MF": {
+          "fmax": 0.931,
+          "threshold": 0.2,
+          "aupr": 0.9584,
+          "coverage": 0.9993,
+          "n": 2901
+        },
+        "CC": {
+          "fmax": 0.9411,
+          "threshold": 0.23,
+          "aupr": 0.9451,
+          "coverage": 1.0,
+          "n": 3002
+        }
+      }
+    },
+    "peptides, identity >= 90%": {
+      "naive": {
+        "BP": {
+          "fmax": 0.4178,
+          "threshold": 0.25,
+          "aupr": 0.2981,
+          "coverage": 1.0,
+          "n": 587
+        },
+        "MF": {
+          "fmax": 0.1249,
+          "threshold": 0.08,
+          "aupr": 0.0507,
+          "coverage": 1.0,
+          "n": 374
+        },
+        "CC": {
+          "fmax": 0.5168,
+          "threshold": 0.15,
+          "aupr": 0.4361,
+          "coverage": 1.0,
+          "n": 639
+        }
+      },
+      "diamond": {
+        "BP": {
+          "fmax": 0.8869,
+          "threshold": 0.89,
+          "aupr": 0.6225,
+          "coverage": 0.8671,
+          "n": 587
+        },
+        "MF": {
+          "fmax": 0.9288,
+          "threshold": 0.9,
+          "aupr": 0.7765,
+          "coverage": 0.9385,
+          "n": 374
+        },
+        "CC": {
+          "fmax": 0.9085,
+          "threshold": 0.9,
+          "aupr": 0.9279,
+          "coverage": 0.8748,
+          "n": 639
+        }
+      },
+      "knn_pre": {
+        "BP": {
+          "fmax": 0.9528,
+          "threshold": 0.21,
+          "aupr": 0.9583,
+          "coverage": 0.9983,
+          "n": 587
+        },
+        "MF": {
+          "fmax": 0.9252,
+          "threshold": 0.21,
+          "aupr": 0.8818,
+          "coverage": 0.9947,
+          "n": 374
+        },
+        "CC": {
+          "fmax": 0.9613,
+          "threshold": 0.31,
+          "aupr": 0.9831,
+          "coverage": 0.9969,
+          "n": 639
+        }
+      },
+      "knn_ft": {
+        "BP": {
+          "fmax": 0.9568,
+          "threshold": 0.21,
+          "aupr": 0.9541,
+          "coverage": 0.9966,
+          "n": 587
+        },
+        "MF": {
+          "fmax": 0.934,
+          "threshold": 0.11,
+          "aupr": 0.9025,
+          "coverage": 0.9947,
+          "n": 374
+        },
+        "CC": {
+          "fmax": 0.9731,
+          "threshold": 0.31,
+          "aupr": 0.9827,
+          "coverage": 0.9984,
+          "n": 639
+        }
+      },
+      "classifier": {
+        "BP": {
+          "fmax": 0.9286,
+          "threshold": 0.17,
+          "aupr": 0.8926,
+          "coverage": 1.0,
+          "n": 587
+        },
+        "MF": {
+          "fmax": 0.8853,
+          "threshold": 0.13,
+          "aupr": 0.8546,
+          "coverage": 1.0,
+          "n": 374
+        },
+        "CC": {
+          "fmax": 0.9596,
+          "threshold": 0.27,
+          "aupr": 0.9826,
+          "coverage": 1.0,
+          "n": 639
+        }
+      }
+    }
+  },
+  "bootstrap": {
+    "all queries": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0139,
+          "ci": [
+            0.0104,
+            0.0176
+          ],
+          "n": 4956
+        },
+        "MF": {
+          "diff": 0.0117,
+          "ci": [
+            0.0084,
+            0.0152
+          ],
+          "n": 5025
+        },
+        "CC": {
+          "diff": 0.0108,
+          "ci": [
+            0.0077,
+            0.014
+          ],
+          "n": 5113
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.0608,
+          "ci": [
+            0.0544,
+            0.0666
+          ],
+          "n": 4956
+        },
+        "MF": {
+          "diff": 0.0433,
+          "ci": [
+            0.0383,
+            0.0487
+          ],
+          "n": 5025
+        },
+        "CC": {
+          "diff": 0.076,
+          "ci": [
+            0.0699,
+            0.0815
+          ],
+          "n": 5113
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0488,
+          "ci": [
+            0.0442,
+            0.0536
+          ],
+          "n": 4956
+        },
+        "MF": {
+          "diff": 0.0422,
+          "ci": [
+            0.0383,
+            0.0466
+          ],
+          "n": 5025
+        },
+        "CC": {
+          "diff": 0.0254,
+          "ci": [
+            0.0218,
+            0.0287
+          ],
+          "n": 5113
+        }
+      }
+    },
+    "peptides <= 50 aa": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0099,
+          "ci": [
+            0.0009,
+            0.0183
+          ],
+          "n": 868
+        },
+        "MF": {
+          "diff": 0.0091,
+          "ci": [
+            -0.0044,
+            0.0248
+          ],
+          "n": 644
+        },
+        "CC": {
+          "diff": 0.0162,
+          "ci": [
+            0.0083,
+            0.0252
+          ],
+          "n": 1018
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.095,
+          "ci": [
+            0.0769,
+            0.1147
+          ],
+          "n": 868
+        },
+        "MF": {
+          "diff": 0.0375,
+          "ci": [
+            0.0181,
+            0.0595
+          ],
+          "n": 644
+        },
+        "CC": {
+          "diff": 0.1399,
+          "ci": [
+            0.1225,
+            0.1583
+          ],
+          "n": 1018
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0412,
+          "ci": [
+            0.0305,
+            0.0514
+          ],
+          "n": 868
+        },
+        "MF": {
+          "diff": 0.0513,
+          "ci": [
+            0.0349,
+            0.0677
+          ],
+          "n": 644
+        },
+        "CC": {
+          "diff": 0.0099,
+          "ci": [
+            0.003,
+            0.0169
+          ],
+          "n": 1018
+        }
+      }
+    },
+    "proteins > 50 aa": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0148,
+          "ci": [
+            0.0107,
+            0.0191
+          ],
+          "n": 4088
+        },
+        "MF": {
+          "diff": 0.0118,
+          "ci": [
+            0.0085,
+            0.0153
+          ],
+          "n": 4381
+        },
+        "CC": {
+          "diff": 0.0099,
+          "ci": [
+            0.0064,
+            0.0133
+          ],
+          "n": 4095
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.0546,
+          "ci": [
+            0.0478,
+            0.0605
+          ],
+          "n": 4088
+        },
+        "MF": {
+          "diff": 0.0445,
+          "ci": [
+            0.0393,
+            0.0497
+          ],
+          "n": 4381
+        },
+        "CC": {
+          "diff": 0.0618,
+          "ci": [
+            0.0553,
+            0.0673
+          ],
+          "n": 4095
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0505,
+          "ci": [
+            0.0458,
+            0.0564
+          ],
+          "n": 4088
+        },
+        "MF": {
+          "diff": 0.0405,
+          "ci": [
+            0.0366,
+            0.045
+          ],
+          "n": 4381
+        },
+        "CC": {
+          "diff": 0.0286,
+          "ci": [
+            0.0245,
+            0.0322
+          ],
+          "n": 4095
+        }
+      }
+    },
+    "identity no detectable homolog": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0325,
+          "ci": [
+            -0.0123,
+            0.0694
+          ],
+          "n": 191
+        },
+        "MF": {
+          "diff": 0.0713,
+          "ci": [
+            0.0168,
+            0.1129
+          ],
+          "n": 166
+        },
+        "CC": {
+          "diff": 0.0129,
+          "ci": [
+            -0.0121,
+            0.0419
+          ],
+          "n": 262
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.4126,
+          "ci": [
+            0.3405,
+            0.4866
+          ],
+          "n": 191
+        },
+        "MF": {
+          "diff": 0.338,
+          "ci": [
+            0.2592,
+            0.4192
+          ],
+          "n": 166
+        },
+        "CC": {
+          "diff": 0.6616,
+          "ci": [
+            0.6064,
+            0.7238
+          ],
+          "n": 262
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0649,
+          "ci": [
+            0.0257,
+            0.1028
+          ],
+          "n": 191
+        },
+        "MF": {
+          "diff": 0.0496,
+          "ci": [
+            -0.0035,
+            0.089
+          ],
+          "n": 166
+        },
+        "CC": {
+          "diff": -0.0121,
+          "ci": [
+            -0.0336,
+            0.0067
+          ],
+          "n": 262
+        }
+      }
+    },
+    "peptides, identity no detectable homolog": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.03,
+          "ci": [
+            -0.0216,
+            0.0822
+          ],
+          "n": 129
+        },
+        "MF": {
+          "diff": 0.0296,
+          "ci": [
+            -0.0328,
+            0.0825
+          ],
+          "n": 121
+        },
+        "CC": {
+          "diff": 0.0249,
+          "ci": [
+            -0.0049,
+            0.0564
+          ],
+          "n": 183
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.6375,
+          "ci": [
+            0.5779,
+            0.7083
+          ],
+          "n": 129
+        },
+        "MF": {
+          "diff": 0.4548,
+          "ci": [
+            0.3695,
+            0.5344
+          ],
+          "n": 121
+        },
+        "CC": {
+          "diff": 0.8427,
+          "ci": [
+            0.8077,
+            0.882
+          ],
+          "n": 183
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0803,
+          "ci": [
+            0.0306,
+            0.1259
+          ],
+          "n": 129
+        },
+        "MF": {
+          "diff": 0.0322,
+          "ci": [
+            -0.0344,
+            0.0743
+          ],
+          "n": 121
+        },
+        "CC": {
+          "diff": -0.0004,
+          "ci": [
+            -0.0302,
+            0.0224
+          ],
+          "n": 183
+        }
+      }
+    },
+    "identity < 30%": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0709,
+          "ci": [
+            -0.0135,
+            0.1536
+          ],
+          "n": 27
+        },
+        "MF": {
+          "diff": 0.0049,
+          "ci": [
+            -0.098,
+            0.1112
+          ],
+          "n": 21
+        },
+        "CC": {
+          "diff": 0.1172,
+          "ci": [
+            0.0472,
+            0.2016
+          ],
+          "n": 22
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": -0.0171,
+          "ci": [
+            -0.1198,
+            0.0701
+          ],
+          "n": 27
+        },
+        "MF": {
+          "diff": -0.1026,
+          "ci": [
+            -0.2433,
+            0.0025
+          ],
+          "n": 21
+        },
+        "CC": {
+          "diff": 0.1281,
+          "ci": [
+            0.0228,
+            0.2107
+          ],
+          "n": 22
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0409,
+          "ci": [
+            -0.0311,
+            0.1274
+          ],
+          "n": 27
+        },
+        "MF": {
+          "diff": 0.0947,
+          "ci": [
+            -0.0709,
+            0.2228
+          ],
+          "n": 21
+        },
+        "CC": {
+          "diff": 0.0461,
+          "ci": [
+            -0.0088,
+            0.099
+          ],
+          "n": 22
+        }
+      }
+    },
+    "identity 30-50%": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0554,
+          "ci": [
+            0.0275,
+            0.0891
+          ],
+          "n": 272
+        },
+        "MF": {
+          "diff": 0.0606,
+          "ci": [
+            0.0366,
+            0.086
+          ],
+          "n": 272
+        },
+        "CC": {
+          "diff": 0.0304,
+          "ci": [
+            0.008,
+            0.0586
+          ],
+          "n": 261
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.0265,
+          "ci": [
+            -0.0123,
+            0.0578
+          ],
+          "n": 272
+        },
+        "MF": {
+          "diff": 0.0443,
+          "ci": [
+            0.0146,
+            0.0771
+          ],
+          "n": 272
+        },
+        "CC": {
+          "diff": 0.0375,
+          "ci": [
+            0.0047,
+            0.0632
+          ],
+          "n": 261
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0798,
+          "ci": [
+            0.0502,
+            0.1124
+          ],
+          "n": 272
+        },
+        "MF": {
+          "diff": 0.0782,
+          "ci": [
+            0.0531,
+            0.1059
+          ],
+          "n": 272
+        },
+        "CC": {
+          "diff": 0.0359,
+          "ci": [
+            0.016,
+            0.0571
+          ],
+          "n": 261
+        }
+      }
+    },
+    "identity 50-90%": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0194,
+          "ci": [
+            0.0124,
+            0.0275
+          ],
+          "n": 1554
+        },
+        "MF": {
+          "diff": 0.0125,
+          "ci": [
+            0.0067,
+            0.0199
+          ],
+          "n": 1665
+        },
+        "CC": {
+          "diff": 0.0102,
+          "ci": [
+            0.0041,
+            0.0172
+          ],
+          "n": 1566
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.0132,
+          "ci": [
+            0.0024,
+            0.0259
+          ],
+          "n": 1554
+        },
+        "MF": {
+          "diff": 0.0008,
+          "ci": [
+            -0.0077,
+            0.01
+          ],
+          "n": 1665
+        },
+        "CC": {
+          "diff": 0.0144,
+          "ci": [
+            0.0053,
+            0.0245
+          ],
+          "n": 1566
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.055,
+          "ci": [
+            0.0465,
+            0.0647
+          ],
+          "n": 1554
+        },
+        "MF": {
+          "diff": 0.0463,
+          "ci": [
+            0.0391,
+            0.0541
+          ],
+          "n": 1665
+        },
+        "CC": {
+          "diff": 0.0287,
+          "ci": [
+            0.0216,
+            0.0357
+          ],
+          "n": 1566
+        }
+      }
+    },
+    "peptides, identity 50-90%": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.012,
+          "ci": [
+            -0.0098,
+            0.0412
+          ],
+          "n": 150
+        },
+        "MF": {
+          "diff": 0.0278,
+          "ci": [
+            -0.0002,
+            0.0553
+          ],
+          "n": 148
+        },
+        "CC": {
+          "diff": 0.0146,
+          "ci": [
+            -0.0016,
+            0.0365
+          ],
+          "n": 190
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": -0.0287,
+          "ci": [
+            -0.0641,
+            0.0125
+          ],
+          "n": 150
+        },
+        "MF": {
+          "diff": -0.0227,
+          "ci": [
+            -0.0682,
+            0.0229
+          ],
+          "n": 148
+        },
+        "CC": {
+          "diff": -0.0175,
+          "ci": [
+            -0.0458,
+            0.0148
+          ],
+          "n": 190
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0469,
+          "ci": [
+            0.0171,
+            0.0788
+          ],
+          "n": 150
+        },
+        "MF": {
+          "diff": 0.06,
+          "ci": [
+            0.0275,
+            0.0905
+          ],
+          "n": 148
+        },
+        "CC": {
+          "diff": 0.0004,
+          "ci": [
+            -0.017,
+            0.0215
+          ],
+          "n": 190
+        }
+      }
+    },
+    "identity >= 90%": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.0051,
+          "ci": [
+            0.0021,
+            0.0084
+          ],
+          "n": 2912
+        },
+        "MF": {
+          "diff": 0.0053,
+          "ci": [
+            0.0026,
+            0.0086
+          ],
+          "n": 2901
+        },
+        "CC": {
+          "diff": 0.0081,
+          "ci": [
+            0.0048,
+            0.011
+          ],
+          "n": 3002
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.0106,
+          "ci": [
+            0.0046,
+            0.016
+          ],
+          "n": 2912
+        },
+        "MF": {
+          "diff": 0.0025,
+          "ci": [
+            -0.0018,
+            0.0071
+          ],
+          "n": 2901
+        },
+        "CC": {
+          "diff": 0.0144,
+          "ci": [
+            0.0091,
+            0.0197
+          ],
+          "n": 3002
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0423,
+          "ci": [
+            0.0368,
+            0.0472
+          ],
+          "n": 2912
+        },
+        "MF": {
+          "diff": 0.0347,
+          "ci": [
+            0.0303,
+            0.0395
+          ],
+          "n": 2901
+        },
+        "CC": {
+          "diff": 0.0228,
+          "ci": [
+            0.0189,
+            0.0265
+          ],
+          "n": 3002
+        }
+      }
+    },
+    "peptides, identity >= 90%": {
+      "fine-tuned k-NN vs pretrained k-NN": {
+        "BP": {
+          "diff": 0.004,
+          "ci": [
+            -0.0025,
+            0.0102
+          ],
+          "n": 587
+        },
+        "MF": {
+          "diff": 0.0088,
+          "ci": [
+            -0.0047,
+            0.0252
+          ],
+          "n": 374
+        },
+        "CC": {
+          "diff": 0.0118,
+          "ci": [
+            0.0052,
+            0.0199
+          ],
+          "n": 639
+        }
+      },
+      "fine-tuned k-NN vs DIAMOND": {
+        "BP": {
+          "diff": 0.0699,
+          "ci": [
+            0.0526,
+            0.0882
+          ],
+          "n": 587
+        },
+        "MF": {
+          "diff": 0.0052,
+          "ci": [
+            -0.0141,
+            0.0278
+          ],
+          "n": 374
+        },
+        "CC": {
+          "diff": 0.0646,
+          "ci": [
+            0.0488,
+            0.0836
+          ],
+          "n": 639
+        }
+      },
+      "fine-tuned k-NN vs classifier head": {
+        "BP": {
+          "diff": 0.0282,
+          "ci": [
+            0.0187,
+            0.0392
+          ],
+          "n": 587
+        },
+        "MF": {
+          "diff": 0.0487,
+          "ci": [
+            0.0274,
+            0.0672
+          ],
+          "n": 374
+        },
+        "CC": {
+          "diff": 0.0135,
+          "ci": [
+            0.0069,
+            0.0198
+          ],
+          "n": 639
+        }
+      }
+    }
+  },
+  "runtime_s": 204
+}

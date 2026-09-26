@@ -1,0 +1,17 @@
+08:55:26 Loading GO graph and Swiss-Prot annotations ...
+08:56:09 Database 547,890 proteins | queries 6,024 (1,137 peptides <= 50 aa)
+08:56:18 naive ready
+08:56:18 Retrieval knn_pre ...
+08:56:18   knn_pre ready
+08:56:18 Retrieval knn_ft ...
+08:56:19   knn_ft ready
+08:56:19 Classifier ...
+08:56:28   classifier BCE on queries = 0.00131 (step 4 validation loss 0.00160)
+08:56:31   classifier ready
+08:56:31 DIAMOND ...
+08:56:31   DIAMOND chunk 1/4
+08:59:41   DIAMOND chunk 2/4
+09:01:51   DIAMOND chunk 3/4
+09:03:59   DIAMOND chunk 4/4
+09:06:36   diamond ready
+09:07:00 Done in 694s -> results.md, results.json

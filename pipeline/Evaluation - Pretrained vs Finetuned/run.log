@@ -1,0 +1,42 @@
+13:41:20 pretrained rows 550,400 | fine-tuned rows 572,819 | shared database 547,890
+13:41:22 Loading GO annotations and sequences ...
+13:41:42 GO terms: 27,548; 55 generic terms (> 1% of proteins) excluded from 'informative'
+13:41:43 Queries: 6,047 (5,000 random validation + 1,138 validation peptides <= 50 aa, overlap merged)
+13:41:43 Searching pretrained space ...
+13:41:47   embeddings_pretrained.npy: rows 40,000/550,400
+13:41:49   embeddings_pretrained.npy: rows 80,000/550,400
+13:41:52   embeddings_pretrained.npy: rows 120,000/550,400
+13:41:54   embeddings_pretrained.npy: rows 160,000/550,400
+13:41:56   embeddings_pretrained.npy: rows 200,000/550,400
+13:41:58   embeddings_pretrained.npy: rows 240,000/550,400
+13:42:00   embeddings_pretrained.npy: rows 280,000/550,400
+13:42:02   embeddings_pretrained.npy: rows 320,000/550,400
+13:42:04   embeddings_pretrained.npy: rows 360,000/550,400
+13:42:06   embeddings_pretrained.npy: rows 400,000/550,400
+13:42:08   embeddings_pretrained.npy: rows 440,000/550,400
+13:42:10   embeddings_pretrained.npy: rows 480,000/550,400
+13:42:13   embeddings_pretrained.npy: rows 520,000/550,400
+13:42:14   embeddings_pretrained.npy: rows 550,400/550,400
+13:42:15   pretrained / exclude_self: 0 queries had fewer than 10 usable neighbours
+13:42:16   pretrained / exclude_identical_sequences: 0 queries had fewer than 10 usable neighbours
+13:42:16   pretrained done
+13:42:16 Searching finetuned space ...
+13:42:22   embeddings_finetuned.npy: rows 40,000/572,819
+13:42:24   embeddings_finetuned.npy: rows 80,000/572,819
+13:42:26   embeddings_finetuned.npy: rows 120,000/572,819
+13:42:28   embeddings_finetuned.npy: rows 160,000/572,819
+13:42:30   embeddings_finetuned.npy: rows 200,000/572,819
+13:42:33   embeddings_finetuned.npy: rows 240,000/572,819
+13:42:35   embeddings_finetuned.npy: rows 280,000/572,819
+13:42:37   embeddings_finetuned.npy: rows 320,000/572,819
+13:42:39   embeddings_finetuned.npy: rows 360,000/572,819
+13:42:42   embeddings_finetuned.npy: rows 400,000/572,819
+13:42:44   embeddings_finetuned.npy: rows 440,000/572,819
+13:42:46   embeddings_finetuned.npy: rows 480,000/572,819
+13:42:48   embeddings_finetuned.npy: rows 520,000/572,819
+13:42:52   embeddings_finetuned.npy: rows 560,000/572,819
+13:42:53   embeddings_finetuned.npy: rows 572,819/572,819
+13:42:54   finetuned / exclude_self: 0 queries had fewer than 10 usable neighbours
+13:42:55   finetuned / exclude_identical_sequences: 0 queries had fewer than 10 usable neighbours
+13:42:55   finetuned done
+13:42:57 Done in 98s -> results.json, results.md

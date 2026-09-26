@@ -1,0 +1,19 @@
+# Large files: GitHub release assets (release_manifest.tsv, download_data.sh)
+*.npy
+*.pt
+*.faiss
+*.bin
+*.sqlite
+*.gz
+swissprot_full.tsv
+train_data.json
+val_data.json
+go-basic.obo
+# Secrets and local state
+.env
+space.env
+space_users.json
+peptidescope/data/
+__pycache__/
+*.pyc
+.venv/

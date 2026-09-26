@@ -1,0 +1,510 @@
+17:18:12 Loading GO graph and Swiss-Prot annotations ...
+17:18:24 Database 547,890 proteins | queries 6,024 (1,137 peptides <= 50 aa)
+17:18:27 naive ready
+17:18:27 Retrieval knn_pre ...
+17:19:00   knn_pre ready
+17:19:00 Retrieval knn_ft ...
+17:19:34   knn_ft ready
+17:19:34 Classifier ...
+Loading weights:   0%|          | 0/198 [00:00<?, ?it/s]Loading weights: 100%|██████████| 198/198 [00:00<00:00, 58451.03it/s]
+[transformers] [1mEsmModel LOAD REPORT[0m from: /mnt/c/Users/prana/Documents/LLM/Server_files/Peptide_llm/Base model/esm2_t12_35M_UR50D
+Key                       | Status     | 
+--------------------------+------------+-
+lm_head.bias              | UNEXPECTED | 
+lm_head.dense.bias        | UNEXPECTED | 
+lm_head.layer_norm.bias   | UNEXPECTED | 
+lm_head.decoder.weight    | UNEXPECTED | 
+lm_head.dense.weight      | UNEXPECTED | 
+lm_head.layer_norm.weight | UNEXPECTED | 
+pooler.dense.bias         | MISSING    | 
+pooler.dense.weight       | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+17:19:41   classifier 16/6,024 (136.7 seq/s)
+17:19:45   classifier 656/6,024 (148.2 seq/s)
+17:19:53   classifier 1,296/6,024 (103.3 seq/s)
+17:20:17   classifier 1,936/6,024 (53.6 seq/s)
+17:20:54   classifier 2,576/6,024 (35.1 seq/s)
+17:21:47   classifier 3,216/6,024 (25.4 seq/s)
+17:22:58   classifier 3,856/6,024 (19.5 seq/s)
+17:24:30   classifier 4,496/6,024 (15.5 seq/s)
+17:26:26   classifier 5,136/6,024 (12.7 seq/s)
+17:28:43   classifier 5,776/6,024 (10.7 seq/s)
+17:29:43   classifier BCE on queries = 0.00131 (step 4 validation loss 0.00160)
+17:29:44   classifier ready
+17:29:44 DIAMOND ...
+diamond v2.2.8.188 (C) Max Planck Society for the Advancement of Science, Benjamin J. Buchfink, University of Tuebingen
+Documentation, support and updates available at http://www.diamondsearch.org
+Please cite: http://dx.doi.org/10.1038/s41592-021-01101-x Nature Methods (2021)
+
+#CPU threads: 6
+Scoring parameters: (Matrix=BLOSUM62 Lambda=0.267 K=0.041 Penalties=11/1)
+Temporary directory: /home/Pranay_1607/peptide_models/eval_cache/
+#Target sequences to report alignments for: 50
+Opening the database...  [0.001s]
+Database: /home/Pranay_1607/peptide_models/eval_cache/db (type: Diamond database, sequences: 547'890, letters: 172'235'276, build version: 188)
+Block size = 400'000'000
+Opening the input file...  [0s]
+Opening the output file...  [0s]
+Loading query sequences...  [0.006s]
+Loaded 1'678'683 bytes from disk at 276.497 MB/s
+Algorithm: Double-indexed
+Building query histograms...  [0.131s]
+Seeking in database...  [0s]
+Loading reference sequences...  [0.205s]
+Initializing temporary storage...  [0.006s]
+Building reference histograms...  [11.248s]
+Allocating buffers...  [0.002s]
+Processing query block 1, reference block 1/1, shape 1/64.
+Building reference seed array...  [0.657s]
+Building query seed array...  [0.008s]
+Computing hash join...  [0.548s]
+Masking low complexity seeds...  [0.019s]
+Searching alignments...  [1.588s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 2/64.
+Building reference seed array...  [0.411s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.456s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.783s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 3/64.
+Building reference seed array...  [0.412s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.477s]
+Masking low complexity seeds...  [0.019s]
+Searching alignments...  [1.696s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 4/64.
+Building reference seed array...  [0.387s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.451s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.672s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 5/64.
+Building reference seed array...  [0.394s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.442s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.673s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 6/64.
+Building reference seed array...  [0.377s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.459s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.611s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 7/64.
+Building reference seed array...  [0.36s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.454s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.667s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 8/64.
+Building reference seed array...  [0.377s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.457s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.575s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 9/64.
+Building reference seed array...  [0.371s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.453s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.556s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 10/64.
+Building reference seed array...  [0.351s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.441s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.57s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 11/64.
+Building reference seed array...  [0.356s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.441s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.568s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 12/64.
+Building reference seed array...  [0.358s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.465s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.535s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 13/64.
+Building reference seed array...  [0.373s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.441s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.517s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 14/64.
+Building reference seed array...  [0.371s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.427s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.527s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 15/64.
+Building reference seed array...  [0.352s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.436s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.553s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 16/64.
+Building reference seed array...  [0.363s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.438s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.534s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 17/64.
+Building reference seed array...  [0.362s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.447s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.524s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 18/64.
+Building reference seed array...  [0.367s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.433s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.515s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 19/64.
+Building reference seed array...  [0.375s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.432s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.534s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 20/64.
+Building reference seed array...  [0.365s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.424s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.518s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 21/64.
+Building reference seed array...  [0.36s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.449s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.527s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 22/64.
+Building reference seed array...  [0.351s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.428s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.528s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 23/64.
+Building reference seed array...  [0.35s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.429s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.508s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 24/64.
+Building reference seed array...  [0.363s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.448s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.518s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 25/64.
+Building reference seed array...  [0.352s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.454s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.495s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 26/64.
+Building reference seed array...  [0.355s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.426s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.496s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 27/64.
+Building reference seed array...  [0.345s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.427s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.488s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 28/64.
+Building reference seed array...  [0.368s]
+Building query seed array...  [0.008s]
+Computing hash join...  [0.43s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.512s]
+Deallocating memory...  [0.008s]
+Processing query block 1, reference block 1/1, shape 29/64.
+Building reference seed array...  [0.356s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.433s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.481s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 30/64.
+Building reference seed array...  [0.354s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.437s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.48s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 31/64.
+Building reference seed array...  [0.361s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.428s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.495s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 32/64.
+Building reference seed array...  [0.36s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.429s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.478s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 33/64.
+Building reference seed array...  [0.355s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.443s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.495s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 34/64.
+Building reference seed array...  [0.36s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.421s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.513s]
+Deallocating memory...  [0.007s]
+Processing query block 1, reference block 1/1, shape 35/64.
+Building reference seed array...  [0.36s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.438s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.482s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 36/64.
+Building reference seed array...  [0.344s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.432s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.489s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 37/64.
+Building reference seed array...  [0.352s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.43s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.502s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 38/64.
+Building reference seed array...  [0.363s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.44s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.477s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 39/64.
+Building reference seed array...  [0.357s]
+Building query seed array...  [0.008s]
+Computing hash join...  [0.438s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.494s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 40/64.
+Building reference seed array...  [0.374s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.441s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.459s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 41/64.
+Building reference seed array...  [0.344s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.424s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.527s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 42/64.
+Building reference seed array...  [0.363s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.434s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.473s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 43/64.
+Building reference seed array...  [0.347s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.427s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.483s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 44/64.
+Building reference seed array...  [0.342s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.423s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.486s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 45/64.
+Building reference seed array...  [0.349s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.43s]
+Masking low complexity seeds...  [0.018s]
+Searching alignments...  [1.512s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 46/64.
+Building reference seed array...  [0.347s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.431s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.519s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 47/64.
+Building reference seed array...  [0.341s]
+Building query seed array...  [0.004s]
+Computing hash join...  [0.419s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.532s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 48/64.
+Building reference seed array...  [0.345s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.438s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.493s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 49/64.
+Building reference seed array...  [0.345s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.428s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.494s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 50/64.
+Building reference seed array...  [0.343s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.438s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.511s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 51/64.
+Building reference seed array...  [0.341s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.429s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.492s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 52/64.
+Building reference seed array...  [0.346s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.418s]
+Masking low complexity seeds...  [0.02s]
+Searching alignments...  [1.545s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 53/64.
+Building reference seed array...  [0.347s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.432s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.493s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 54/64.
+Building reference seed array...  [0.347s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.431s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.521s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 55/64.
+Building reference seed array...  [0.401s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.435s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.472s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 56/64.
+Building reference seed array...  [0.342s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.426s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.502s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 57/64.
+Building reference seed array...  [0.358s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.44s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.476s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 58/64.
+Building reference seed array...  [0.364s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.43s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.485s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 59/64.
+Building reference seed array...  [0.343s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.438s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.49s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 60/64.
+Building reference seed array...  [0.355s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.448s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.48s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 61/64.
+Building reference seed array...  [0.354s]
+Building query seed array...  [0.008s]
+Computing hash join...  [0.422s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.465s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 62/64.
+Building reference seed array...  [0.346s]
+Building query seed array...  [0.007s]
+Computing hash join...  [0.424s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.489s]
+Deallocating memory...  [0.001s]
+Processing query block 1, reference block 1/1, shape 63/64.
+Building reference seed array...  [0.362s]
+Building query seed array...  [0.005s]
+Computing hash join...  [0.426s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.489s]
+Deallocating memory...  [0.002s]
+Processing query block 1, reference block 1/1, shape 64/64.
+Building reference seed array...  [0.359s]
+Building query seed array...  [0.006s]
+Computing hash join...  [0.429s]
+Masking low complexity seeds...  [0.017s]
+Searching alignments...  [1.508s]
+Deallocating memory...  [0.001s]
+Deallocating buffers...  [0.176s]
+Clearing query masking...  [0.002s]
+Computing alignments... 
