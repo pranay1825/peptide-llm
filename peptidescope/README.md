@@ -26,7 +26,7 @@ The prompt, the ranking rule (support = number of neighbours carrying the term, 
 
 ## Run on this PC
 
-**Windows:** double-click `Start PeptideScope.bat`. It starts Neo4j, the local LLM and the web app, and opens http://localhost:8000 when ready (the encoder and 1.1 GB index take about 30 s to load). Keep its window open while you use the app. `Stop PeptideScope.bat` stops the app and the LLM; Neo4j keeps running until you use `neo4j_docker\2_stop.bat`.
+**Windows:** double-click `Start PeptideScope.bat` (only on this PC) or `Start PeptideScope online.bat` (also at the public link, see below). It starts the web app, plus Neo4j and the local LLM when `.env` uses them (`KG_BACKEND=neo4j`, `LLM_PROVIDER=local`; currently it uses SQLite and Groq), and opens http://localhost:8000 when ready (the encoder and 1.1 GB index take about 30 s to load). Keep its window open while you use the app. `Stop PeptideScope.bat` stops the app and the LLM; Neo4j keeps running until you use `neo4j_docker\2_stop.bat`.
 
 **WSL:**
 
@@ -92,7 +92,9 @@ Override the model with `LLM_MODEL=` if a provider renames or retires its free m
 uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import ~/peptide_models/kg.sqlite
 ```
 
-## Deploying on Hugging Face Spaces (free, always available)
+## Deploying on Hugging Face Spaces (needs PRO, $9/month)
+
+Since 2026, Docker and Gradio Spaces on the free CPU hardware require a PRO subscription (the API answers `402 Payment Required`; static Spaces stay free). Everything below is built and tested for when that is worth it.
 
 Everything is in `deploy/huggingface/`. It uses two Hugging Face repos:
 
@@ -125,13 +127,15 @@ Accounts live in the `USERS_JSON` secret (bcrypt hashes from `space_users.json`)
 
 ## Other ways to share
 
-**Quick: tunnel from this PC.** Free, no server; the PC must stay on.
+**Public link from this PC (in use).** Double-click `Start PeptideScope online.bat`: it starts the app and hosts it through a Microsoft dev tunnel at **https://46x5l94n-8000.inc1.devtunnels.ms**. The link stays the same every time, and works through this network's HTTP proxy, where Cloudflare's quick tunnels cannot connect. It only works while this PC is on with both windows open; `Stop PeptideScope.bat` ends both. Visitors see a one-time Microsoft "dev tunnel" notice (click Continue), then the sign-in page. `tools/devtunnel.exe` (not in git; download from https://aka.ms/TunnelsCliDownload/win-x64) is signed in with the pranay1825 GitHub account; the tunnel (`peptidescope`, anonymous connect) expires after 30 days without use. Recreate it with:
 
-```bash
-curl -L -o ~/.local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
-chmod +x ~/.local/bin/cloudflared
-cloudflared tunnel --url http://localhost:8000     # prints a https://….trycloudflare.com link
+```bat
+tools\devtunnel.exe user login -g -d
+tools\devtunnel.exe create peptidescope --allow-anonymous
+tools\devtunnel.exe port create peptidescope -p 8000 --protocol http
 ```
+
+With `LLM_PROVIDER=groq` and `KG_BACKEND=sqlite` the PC runs only the web app (~2.3 GB); a full annotation takes about 5-30 s.
 
 **A server with Docker Compose.** Not yet tested. A VM with about 4 cores and 12 GB RAM should run everything including the local LLM (for example an Oracle Cloud Always Free Ampere instance). Copy the model files into `./models` (see the header of `docker-compose.yml`), create `.env`, then:
 
