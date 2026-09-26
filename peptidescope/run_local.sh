@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Start PeptideScope on this machine: Neo4j (Docker) + local LLM (llama.cpp) + web app.
+# Start PeptideScope on this machine: web app, plus Neo4j (Docker) and the local LLM (llama.cpp)
+# when .env uses them (KG_BACKEND=neo4j, LLM_PROVIDER=local).
 # Windows: double-click "Start PeptideScope.bat". The browser opens when the app is ready.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,8 +14,8 @@ NEO4J_DOCKER="${NEO4J_DOCKER:-../neo4j_docker}"
 set -a; . ./.env; set +a
 export NO_PROXY="localhost,127.0.0.1,::1${NO_PROXY:+,$NO_PROXY}" no_proxy="localhost,127.0.0.1,::1${no_proxy:+,$no_proxy}"
 
-# 1. Knowledge graph
-if [ -x "$NEO4J_DOCKER/neo4j.sh" ]; then bash "$NEO4J_DOCKER/neo4j.sh" start >/dev/null && echo "Neo4j: running"; fi
+# 1. Knowledge graph (KG_BACKEND=sqlite needs no server)
+if [ "${KG_BACKEND:-neo4j}" = "neo4j" ] && [ -x "$NEO4J_DOCKER/neo4j.sh" ]; then bash "$NEO4J_DOCKER/neo4j.sh" start >/dev/null && echo "Neo4j: running"; fi
 
 # 2. Local LLM (only when LLM_PROVIDER=local)
 if [ "${LLM_PROVIDER:-local}" = "local" ]; then

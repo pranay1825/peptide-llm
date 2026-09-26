@@ -29,6 +29,7 @@ mkdir -p "$env_dir"
 rsync -rt --delete \
   --exclude '/.env' --exclude '/data/' --exclude '/.venv/' \
   --exclude '/deploy/huggingface/space.env' --exclude '/deploy/huggingface/space_users.json' \
+  --exclude '/tools/devtunnel.exe' \
   --exclude '__pycache__/' --exclude '*.pyc' \
   "$LLM/peptide-rag-app/" peptidescope/
 
