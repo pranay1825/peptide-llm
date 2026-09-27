@@ -66,7 +66,7 @@ class ResultStore:
 store = ResultStore(settings.cache_db)
 
 
-async def annotate(raw_sequence, question, top_k, user):
+async def annotate(raw_sequence, question, top_k, user, skip_exact=False):
     rid = uuid.uuid4().hex[:12]
     t0 = time.perf_counter()
     try:
@@ -83,8 +83,13 @@ async def annotate(raw_sequence, question, top_k, user):
     if not retriever.ready:
         yield "error", {"message": f"Vector search is not available: {retriever.error or 'still loading'}"}
         return
-    matches = await asyncio.to_thread(retriever.search, sequence, top_k)
-    yield "matches", {"matches": matches, "ms": round((time.perf_counter() - t0) * 1000)}
+    # "Skip exact matches": leave out Swiss-Prot entries with the query's exact sequence (usually the
+    # query's own entry), so the prediction is not just its existing annotation read back.
+    skip = retriever.identical(sequence) if skip_exact else set()
+    matches = await asyncio.to_thread(retriever.search, sequence, top_k, skip or set())
+    skipped = {"requested": bool(skip_exact), "available": skip is not None,
+               "ids": sorted(retriever.ids[i] for i in skip or ())}
+    yield "matches", {"matches": matches, "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
 
     # 3. Knowledge graph
     if not kg.ready:
@@ -119,7 +124,8 @@ async def annotate(raw_sequence, question, top_k, user):
     prompt = build_prompt(sequence, question, matches, found, ranked, proteins, articles,
                           settings.max_abstract_chars)
     evidence = {"sequence": sequence, "question": question, "prompt": prompt, "matches": protein_rows,
-                "terms": ranked[:40], "articles": articles, "finetuned": retriever.finetuned}
+                "terms": ranked[:40], "articles": articles, "finetuned": retriever.finetuned,
+                "skipped": skipped}
     yield "llm_start", {"model": settings.llm["model"], "provider": settings.llm["provider"]}
     answer = ""
     try:

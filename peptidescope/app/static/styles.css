@@ -76,6 +76,8 @@ textarea#seq { font: 13px/1.5 var(--mono); letter-spacing: .02em; word-break: br
 .field label { font-weight: 500; font-size: 13px; }
 .row { display: flex; gap: 12px; align-items: end; }
 .row .field { flex: 1; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.check input { width: auto; margin: 2px 0 0; accent-color: var(--accent); }
 .examples { display: flex; flex-wrap: wrap; gap: 6px; }
 .examples button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
 .examples button:hover { border-color: var(--accent); color: var(--accent); }

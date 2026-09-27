@@ -104,6 +104,8 @@ $("#history").addEventListener("click", async (e) => {
   $("#seq").value = r.sequence; $("#question").value = r.question;
   resetView();
   const ev = r.evidence;
+  $("#skip-exact").checked = !!ev.skipped?.requested;
+  banner(skippedNote(ev.skipped));
   renderMatches(ev.matches.map((m) => ({ ...m })));
   renderGo(ev.terms);
   renderProteins(ev.matches);
@@ -133,11 +135,20 @@ function resetView() {
   $("#n-go").textContent = $("#n-prot").textContent = $("#n-lit").textContent = "";
   $("#chat").hidden = true; $("#chat-log").innerHTML = "";
   $("#prompt").textContent = "";
-  state.data = {};
+  state.data = {}; state.note = "";
 }
 
 const uniprot = (id) => `<a class="acc" href="https://www.uniprot.org/uniprotkb/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
 const quickgo = (id) => `<a class="goid" href="https://www.ebi.ac.uk/QuickGO/term/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
+
+function skippedNote(s) {
+  if (!s?.requested) return "";
+  if (!s.available) return "Skip exact matches is unavailable here (sequence fingerprints not built), so nothing was skipped.";
+  const n = s.ids.length;
+  if (!n) return "Skip exact matches: no Swiss-Prot entry has this exact sequence, so nothing was skipped.";
+  const shown = s.ids.slice(0, 8).join(", ") + (n > 8 ? ` and ${n - 8} more` : "");
+  return `Skipped ${n} Swiss-Prot ${n === 1 ? "entry" : "entries"} with this exact sequence: ${shown}.`;
+}
 
 function renderMatches(matches) { state.data.matches = matches; $("#n-prot").textContent = matches.length; }
 
@@ -228,15 +239,17 @@ $("#query-form").addEventListener("submit", async (e) => {
   let answer = "";
   const ansEl = $("#answer");
   try {
-    await stream("/api/annotate", { sequence: $("#seq").value, question: $("#question").value, top_k: +$("#topk").value }, (ev, d) => {
+    await stream("/api/annotate", { sequence: $("#seq").value, question: $("#question").value, top_k: +$("#topk").value,
+                                   skip_exact: $("#skip-exact").checked }, (ev, d) => {
       if (ev === "start") {
         state.resultId = d.id;
         $("#run-meta").textContent = `${d.length} aa · ${d.finetuned ? "fine-tuned encoder" : "pretrained encoder (stand-in index)"}`;
       } else if (ev === "matches") {
+        state.note = skippedNote(d.skipped); banner(state.note);
         renderMatches(d.matches); setStage("matches", "done"); setStage("go_terms", "active");
       } else if (ev === "go_terms") {
         renderGo(d.terms); setStage("go_terms", "done"); setStage("evidence", "active");
-        if (d.missing.length) banner(`${d.missing.length} retrieved protein(s) are not in the knowledge graph: ${d.missing.join(", ")}`);
+        if (d.missing.length) banner([state.note, `${d.missing.length} retrieved protein(s) are not in the knowledge graph: ${d.missing.join(", ")}`].filter(Boolean).join(" "));
       } else if (ev === "evidence") {
         renderGo(d.terms); renderProteins(d.proteins); renderLit(d.articles);
         setStage("evidence", "done"); setStage("llm", "active");

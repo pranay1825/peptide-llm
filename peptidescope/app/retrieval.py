@@ -6,10 +6,12 @@ Pooling must match how the index was built, otherwise cosine scores are meaningl
   exclude_special - mean over residues only (step3_batch_embed_gpu.py, stand-in index)
 """
 
+import hashlib
 import json
 import logging
 import re
 import threading
+from pathlib import Path
 
 import faiss
 import numpy as np
@@ -37,12 +39,18 @@ def clean_sequence(raw: str) -> str:
     return seq
 
 
+def seq_hash(seq: str) -> int:
+    """64-bit fingerprint of a sequence (scripts/build_seq_hashes.py stores one per FAISS row)."""
+    return int.from_bytes(hashlib.blake2b(seq.encode(), digest_size=8).digest(), "little", signed=True)
+
+
 class Retriever:
     def __init__(self):
         self._lock = threading.Lock()
         self.ready = False
         self.error = None
         self.finetuned = False
+        self.seq_hashes = None
 
     def load(self):
         try:
@@ -68,10 +76,29 @@ class Retriever:
             dim = self.model.config.hidden_size
             if dim != self.index.d:
                 raise ValueError(f"Encoder dimension {dim} does not match FAISS index dimension {self.index.d}")
+            self._load_seq_hashes()
             self.ready = True
         except Exception as e:  # surfaced on /api/health and in the UI
             self.error = f"{type(e).__name__}: {e}"
             log.exception("Retriever failed to load")
+
+    def _load_seq_hashes(self):
+        """Optional: without the file, "Skip exact matches" is unavailable but search still works."""
+        path = Path(settings.seq_hashes or Path(settings.faiss_ids).with_name("seq_hashes.npy"))
+        if not path.is_file():
+            log.warning("No %s: run scripts/build_seq_hashes.py to enable 'Skip exact matches'", path)
+            return
+        hashes = np.load(path)
+        if len(hashes) != len(self.ids):
+            log.warning("%s has %d rows but ids.json has %d IDs; ignoring it", path, len(hashes), len(self.ids))
+            return
+        self.seq_hashes = hashes
+
+    def identical(self, seq: str) -> set[int] | None:
+        """FAISS rows whose Swiss-Prot sequence is identical to seq (None if unknown)."""
+        if self.seq_hashes is None:
+            return None
+        return set(np.flatnonzero(self.seq_hashes == seq_hash(seq)).tolist())
 
     def _load_checkpoint(self, path):
         """Same key handling as search_vector_db.load_finetuned_model."""
@@ -116,13 +143,15 @@ class Retriever:
         faiss.normalize_L2(emb)
         return emb
 
-    def search(self, seq: str, k: int):
+    def search(self, seq: str, k: int, skip: set[int] = frozenset()):
+        """Top-k neighbours, leaving out the FAISS rows in skip (ranks count the kept ones)."""
         with self._lock:   # torch + faiss are fine single-threaded per request on CPU
             emb = self.embed(seq)
-            scores, idx = self.index.search(emb, k)
+            scores, idx = self.index.search(emb, k + len(skip))
+        kept = [(i, s) for i, s in zip(idx[0], scores[0]) if i >= 0 and i not in skip][:k]
         return [
             {"rank": r, "uniprot_id": self.ids[i], "similarity": round(float(s), 4)}
-            for r, (i, s) in enumerate(zip(idx[0], scores[0]), start=1) if i >= 0
+            for r, (i, s) in enumerate(kept, start=1)
         ]
 
 

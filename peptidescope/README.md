@@ -92,6 +92,19 @@ Override the model with `LLM_MODEL=` if a provider renames or retires its free m
 uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import ~/peptide_models/kg.sqlite
 ```
 
+## Skip exact matches
+
+A query that is already in Swiss-Prot finds its own entry (and any entries with the identical sequence) at cosine 1.0, so its own curated GO terms get a vote. Tick **Skip exact matches** (API: `skip_exact: true`) to leave those entries out and see what the neighbours alone predict, e.g. when testing the method on known proteins. Only identical sequences are skipped; close homologs (cosine 0.99+) stay. The banner lists the skipped accessions, and saved runs remember the setting.
+
+The check uses `seq_hashes.npy`, one 64-bit sequence fingerprint per FAISS row, next to `ids.json` (or `SEQ_HASHES=<path>`). Build it once from the step 1 download (about 15 s, 4.6 MB):
+
+```bash
+V="../Server_files/Peptide_llm/Step 5 - Vector DB (Finetuned Embeddings + FAISS)/vector_db"
+uv run python scripts/build_seq_hashes.py "../Server_files/Peptide_llm/Step 1 - Data Download/swissprot_full.tsv" "$V/ids.json"
+```
+
+Without the file the app still runs, and the option reports that nothing was skipped. 88,236 of the 572,819 indexed entries share their sequence with another entry (e.g. human, chimpanzee and pygmy chimpanzee haemoglobin alpha, P69905/P69907/P69906), so one query can skip several.
+
 ## Deploying on Hugging Face Spaces (needs PRO, $9/month)
 
 Since 2026, Docker and Gradio Spaces on the free CPU hardware require a PRO subscription (the API answers `402 Payment Required`; static Spaces stay free). Everything below is built and tested for when that is worth it.
@@ -148,7 +161,7 @@ docker compose exec app python scripts/manage_users.py add admin --admin
 
 | Method | Path | |
 |---|---|---|
-| POST | `/api/annotate` | `{sequence, question?, top_k?}` → Server-Sent Events: `start`, `matches`, `go_terms`, `evidence`, `llm_start`, `token`…, `done` |
+| POST | `/api/annotate` | `{sequence, question?, top_k?, skip_exact?}` → Server-Sent Events: `start`, `matches`, `go_terms`, `evidence`, `llm_start`, `token`…, `done` |
 | POST | `/api/results/{id}/chat` | `{message}` → SSE follow-up answer |
 | GET | `/api/results`, `/api/results/{id}`, `/api/results/{id}/prompt` | Saved runs and the exact prompt |
 | GET | `/api/health` | Encoder, knowledge graph and LLM status |

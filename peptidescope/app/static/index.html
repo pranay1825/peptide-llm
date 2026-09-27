@@ -52,6 +52,10 @@
           <label for="question">Question</label>
           <textarea id="question" rows="3">What functional annotation is most strongly supported for this peptide?</textarea>
         </div>
+        <label class="check">
+          <input id="skip-exact" type="checkbox">
+          <span>Skip exact matches <span class="muted small">(leave out Swiss-Prot entries with this exact sequence, e.g. the peptide's own entry)</span></span>
+        </label>
         <div class="row">
           <div class="field">
             <label for="topk">Neighbours (top-k)</label>

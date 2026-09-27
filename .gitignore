@@ -1,5 +1,7 @@
 # Large files: GitHub release assets (release_manifest.tsv, download_data.sh)
 *.npy
+!seq_hashes.npy
+# (seq_hashes.npy: 4.6 MB sequence fingerprints for "Skip exact matches", kept in git)
 *.pt
 *.faiss
 *.bin

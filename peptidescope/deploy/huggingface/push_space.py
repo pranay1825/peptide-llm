@@ -71,11 +71,14 @@ def model_files():
         "models/best_finetuned_encoder.pt": env.get("ENCODER_CHECKPOINT"),
         "models/vector_db/swissprot_finetuned.faiss": env.get("FAISS_INDEX"),
         "models/vector_db/ids.json": env.get("FAISS_IDS"),
+        "models/vector_db/seq_hashes.npy": env.get("SEQ_HASHES") or (
+            env.get("FAISS_IDS") and str(Path(env["FAISS_IDS"]).with_name("seq_hashes.npy"))),
         "models/kg.sqlite": kg,
     }
     for dest, src in files.items():
         if not src or not Path(src).is_file():
-            sys.exit(f"Missing {dest}: {src!r} (paths come from .env; KG from scripts/build_kg_sqlite.py)")
+            sys.exit(f"Missing {dest}: {src!r} (paths come from .env; KG from scripts/build_kg_sqlite.py,"
+                     " seq_hashes.npy from scripts/build_seq_hashes.py)")
     return files
 
 

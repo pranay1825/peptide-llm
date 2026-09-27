@@ -50,6 +50,7 @@ class AnnotateRequest(BaseModel):
     sequence: str = Field(max_length=5000)
     question: str | None = Field(default=None, max_length=1000)
     top_k: int | None = None
+    skip_exact: bool = False
 
 
 class ChatRequest(BaseModel):
@@ -112,7 +113,8 @@ async def health():
 @app.post("/api/annotate")
 async def annotate(body: AnnotateRequest, user=Depends(auth.current_user)):
     auth.check_rate(user)
-    return sse(pipeline.annotate(body.sequence, body.question, body.top_k, user["username"]))
+    return sse(pipeline.annotate(body.sequence, body.question, body.top_k, user["username"],
+                                  body.skip_exact))
 
 
 def _visible(rid, user):

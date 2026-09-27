@@ -37,6 +37,9 @@ class Settings:
     encoder_checkpoint: str | None = _env("ENCODER_CHECKPOINT")          # best_finetuned_encoder.pt
     faiss_index: str = _env("FAISS_INDEX", str(APP_ROOT / "data/vector_db/swissprot_finetuned.faiss"))
     faiss_ids: str = _env("FAISS_IDS", str(APP_ROOT / "data/vector_db/ids.json"))
+    # Sequence fingerprints aligned with ids.json (scripts/build_seq_hashes.py), used by
+    # "Skip exact matches"; default: seq_hashes.npy next to FAISS_IDS
+    seq_hashes: str | None = _env("SEQ_HASHES")
     # "all_tokens" matches step5_embed_finetuned.py, which built the fine-tuned index (CLS/EOS included);
     # "exclude_special" matches step3 and the pretrained stand-in index (scripts/build_dev_index.py)
     pooling: str = _env("POOLING", "all_tokens")
