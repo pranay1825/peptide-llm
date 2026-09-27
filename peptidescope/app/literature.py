@@ -20,6 +20,7 @@ from .config import settings
 log = logging.getLogger(__name__)
 
 UNIPROT_URL = "https://rest.uniprot.org/uniprotkb/{}.json"
+UNIPROT_BATCH_URL = "https://rest.uniprot.org/uniprotkb/accessions"
 EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 HEADERS = {"User-Agent": "peptide-rag-app/0.1 (+https://github.com/pranay1825)"}
 CACHE_TTL = 30 * 24 * 3600
@@ -46,6 +47,15 @@ class Cache:
 
 
 cache = Cache(settings.cache_db)
+
+
+def protein_name(d):
+    desc = d.get("proteinDescription", {})
+    name = (desc.get("recommendedName") or {}).get("fullName", {}).get("value")
+    if not name:
+        sub = desc.get("submissionNames") or [{}]
+        name = sub[0].get("fullName", {}).get("value")
+    return name
 
 
 def parse_uniprot(acc, d):
@@ -75,14 +85,9 @@ def parse_uniprot(acc, d):
             functions += vals
         if c.get("commentType") == "PATHWAY":
             pathways += vals
-    desc = d.get("proteinDescription", {})
-    name = (desc.get("recommendedName") or {}).get("fullName", {}).get("value")
-    if not name:
-        sub = desc.get("submissionNames") or [{}]
-        name = sub[0].get("fullName", {}).get("value")
     return {
         "uniprot_id": acc,
-        "protein_name": name,
+        "protein_name": protein_name(d),
         "gene_names": list(dict.fromkeys(genes)),
         "organism": d.get("organism", {}).get("scientificName"),
         "function": functions,
@@ -172,3 +177,35 @@ async def gather(uniprot_ids):
     for a in articles:
         a["proteins"] = cited_by.get(a["pmid"], [])
     return proteins, articles
+
+
+# ---------- knowledge-graph explorer ----------
+
+async def protein_record(acc):
+    """One protein's UniProt record (same cache as the annotation evidence)."""
+    async with httpx.AsyncClient(timeout=30, headers=HEADERS, follow_redirects=True) as client:
+        return await fetch_uniprot(client, acc, asyncio.Semaphore(1))
+
+
+async def protein_names(accs):
+    """{accession: {protein_name, organism}} for a page of proteins, in one UniProt request."""
+    out, todo = {}, []
+    for a in dict.fromkeys(accs):
+        if (hit := cache.get(f"name:{a}")) is not None:
+            out[a] = hit
+        else:
+            todo.append(a)
+    if todo:
+        try:
+            async with httpx.AsyncClient(timeout=20, headers=HEADERS, follow_redirects=True) as client:
+                r = await client.get(UNIPROT_BATCH_URL, params={
+                    "accessions": ",".join(todo), "fields": "accession,protein_name,organism_name",
+                    "format": "json", "size": len(todo)})
+                r.raise_for_status()
+            for d in r.json().get("results", []):
+                rec = {"protein_name": protein_name(d), "organism": d.get("organism", {}).get("scientificName")}
+                out[d["primaryAccession"]] = rec
+                cache.put(f"name:{d['primaryAccession']}", rec)
+        except Exception as e:  # names are a nicety: the graph still shows accessions
+            log.warning("UniProt names failed: %s", e)
+    return out

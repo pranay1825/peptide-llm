@@ -61,6 +61,7 @@ async function boot() {
     $("#who").textContent = state.user.name + (state.user.role === "admin" ? " · admin" : "");
     $("#logout").hidden = !state.user.auth_enabled;
     refreshStatus(); loadHistory();
+    if (typeof route === "function") route();   // kg.js: annotate view or knowledge-graph explorer
   } catch { /* showLogin already called */ }
 }
 $("#login-form").addEventListener("submit", async (e) => {
@@ -150,6 +151,8 @@ function skippedNote(s) {
   return `Skipped ${n} Swiss-Prot ${n === 1 ? "entry" : "entries"} with this exact sequence: ${shown}.`;
 }
 
+const kgLink = (type, id) => `<a class="kg-link" href="#kg/${type}/${esc(id)}" title="Open in the knowledge-graph explorer">graph</a>`;
+
 function renderMatches(matches) { state.data.matches = matches; $("#n-prot").textContent = matches.length; }
 
 function renderGo(terms) {
@@ -162,7 +165,7 @@ function renderGo(terms) {
       const code = ev[p.uniprot_id];
       return `<span class="chip">${esc(p.uniprot_id)}${code ? ` <span class="code ${codeClass(code)}" title="${esc(code)}">${esc(code.split(":")[0])}</span>` : ""}</span>`;
     }).join("");
-    return `<tr><td>${quickgo(t.go_id)}<br><span>${esc(t.name || "")}</span></td>
+    return `<tr><td>${quickgo(t.go_id)} ${kgLink("go", t.go_id)}<br><span>${esc(t.name || "")}</span></td>
       <td><span class="ns ${esc(t.namespace)}">${esc(t.namespace || "?")}</span></td>
       <td class="num"><div class="support"><span class="b" style="width:${(t.support / max) * 40}px"></span>${t.support}</div></td>
       <td class="num">${t.max_faiss_similarity.toFixed(3)}</td>
@@ -176,7 +179,7 @@ function renderProteins(prots) {
   const sims = prots.map((p) => p.similarity);
   const lo = Math.min(...sims) - 0.02, hi = Math.max(...sims);
   $("#prot-table tbody").innerHTML = prots.map((p) => `<tr>
-    <td class="num">${p.rank}</td><td>${uniprot(p.uniprot_id)}</td>
+    <td class="num">${p.rank}</td><td>${uniprot(p.uniprot_id)} ${kgLink("protein", p.uniprot_id)}</td>
     <td><div class="simbar"><span class="track"><span class="fill" style="width:${((p.similarity - lo) / Math.max(1e-6, hi - lo)) * 100}%"></span></span>${p.similarity.toFixed(3)}</div></td>
     <td>${esc(p.protein_name || "")}${p.gene_names?.length ? ` <span class="muted small">(${esc(p.gene_names.slice(0, 2).join(", "))})</span>` : ""}</td>
     <td><i>${esc(p.organism || "")}</i></td></tr>`).join("");

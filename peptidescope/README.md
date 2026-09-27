@@ -86,11 +86,23 @@ Override the model with `LLM_MODEL=` if a provider renames or retires its free m
 
 ## Knowledge graph without Neo4j
 
-`scripts/build_kg_sqlite.py` turns the Neo4j import CSVs into one read-only SQLite file (58 MB, built in about 10 s). Set `KG_BACKEND=sqlite` and `KG_SQLITE=<path>` to use it instead of the Neo4j server. On 300 random 10-protein queries it returned the same GO terms, supports and order as Neo4j, in 0.5 ms instead of 4 ms.
+`scripts/build_kg_sqlite.py` turns the Neo4j import CSVs into one read-only SQLite file (105 MB with the term index the explorer uses, built in about 15 s). Set `KG_BACKEND=sqlite` and `KG_SQLITE=<path>` to use it instead of the Neo4j server. On 300 random 10-protein queries it returned the same GO terms, supports and order as Neo4j, in 0.5 ms instead of 4 ms.
 
 ```bash
 uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import ~/peptide_models/kg.sqlite
 ```
+
+## Knowledge-graph explorer
+
+**Knowledge graph** in the top bar browses the whole global graph the annotations use (575,503 proteins, 28,507 GO terms, 3.37M links), on either backend and without Neo4j Browser:
+
+- **Overview:** graph-wide counts and the most used terms per aspect.
+- **Search:** UniProt accession (prefix), GO ID, or words from a GO term name. Protein names are not in the graph, so they cannot be searched.
+- **Protein page:** its GO terms, most specific first, and the proteins sharing the most of its specific terms (terms on at most 5,000 proteins), with the UniProt name, organism and function.
+- **GO term page:** its proteins, 50 per page with UniProt names, and the terms most often annotated together with it, ranked by Jaccard overlap. For terms on more than 5,000 proteins the overlap is estimated from the first 5,000 by accession.
+- Each page draws the one-hop neighbourhood; clicking a node moves there. Pages have their own links (`#kg/protein/P69905`, `#kg/go/GO:0042742`), and the GO and Neighbours tables of an annotation link into the explorer ("graph").
+
+Queries take under 0.1 s on SQLite; UniProt names add 1–4 s the first time a page is opened, then come from the cache. Both backends return identical results on the test set of searches, proteins and terms. The SQLite file needs the `has_go_term_by_term` index, which `build_kg_sqlite.py` now creates; with an older `kg.sqlite`, rebuild it.
 
 ## Skip exact matches
 
@@ -165,6 +177,7 @@ docker compose exec app python scripts/manage_users.py add admin --admin
 | POST | `/api/results/{id}/chat` | `{message}` → SSE follow-up answer |
 | GET | `/api/results`, `/api/results/{id}`, `/api/results/{id}/prompt` | Saved runs and the exact prompt |
 | GET | `/api/health` | Encoder, knowledge graph and LLM status |
+| GET | `/api/kg/stats`, `/api/kg/search?q=`, `/api/kg/protein/{accession}`, `/api/kg/go/{go_id}?offset=` | Knowledge-graph explorer |
 
 ## Verified
 

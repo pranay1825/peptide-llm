@@ -46,6 +46,10 @@ def main(src, out):
     db.executemany("INSERT OR IGNORE INTO has_go_term VALUES (?,?)",
                    ((r[0], term_id[r[1]]) for r in rows(src / "has_go_term.csv")))
 
+    # term -> proteins lookups (knowledge-graph explorer); the index also holds uniprot_id, so
+    # a term's proteins come out sorted by accession
+    db.execute("CREATE INDEX has_go_term_by_term ON has_go_term (term)")
+
     counts = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
               for t in ("proteins", "go_terms", "has_go_term")}
     db.executemany("INSERT INTO meta VALUES (?,?)",

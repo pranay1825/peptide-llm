@@ -33,6 +33,10 @@
 <div id="app" class="app" hidden>
   <header class="topbar">
     <h1 class="brand">Peptide<span>Scope</span></h1>
+    <nav class="views" aria-label="Views">
+      <a href="#" data-view="annotate">Annotate</a>
+      <a href="#kg" data-view="kg">Knowledge graph</a>
+    </nav>
     <div class="status" id="status" aria-label="System status"></div>
     <div class="user">
       <span id="who"></span>
@@ -40,7 +44,7 @@
     </div>
   </header>
 
-  <div class="layout">
+  <div class="layout" id="view-annotate">
     <aside class="side">
       <form id="query-form" class="panel">
         <div class="field">
@@ -119,8 +123,29 @@
       </section>
     </main>
   </div>
+
+  <!-- Knowledge-graph explorer -->
+  <div class="layout" id="view-kg" hidden>
+    <aside class="side">
+      <form id="kg-search" class="panel" role="search">
+        <div class="field">
+          <label for="kg-q">Search the knowledge graph</label>
+          <input id="kg-q" placeholder="UniProt accession, GO ID or GO term name" autocomplete="off" spellcheck="false">
+          <div class="examples" id="kg-examples"></div>
+        </div>
+        <ul id="kg-results" class="kg-results"></ul>
+      </form>
+      <section class="panel small muted kg-about">
+        <h2>About this graph</h2>
+        <p>Every Swiss-Prot protein is linked to the GO terms it is annotated with (step 7 of the pipeline). Annotations use the same graph: a peptide's FAISS neighbours are looked up here and their GO terms counted.</p>
+        <p>It holds direct annotations only: parent terms are not added, and evidence codes are not stored.</p>
+      </section>
+    </aside>
+    <main class="main" id="kg-main"></main>
+  </div>
 </div>
 
 <script src="/static/app.js"></script>
+<script src="/static/kg.js"></script>
 </body>
 </html>

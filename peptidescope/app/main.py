@@ -6,12 +6,12 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, llm, pipeline
+from . import auth, explore, literature, llm, pipeline
 from .config import settings
 from .kg import kg
 from .retrieval import retriever
@@ -139,6 +139,53 @@ def result(rid: str, user=Depends(auth.current_user)):
 @app.get("/api/results/{rid}/prompt")
 def result_prompt(rid: str, user=Depends(auth.current_user)):
     return {"prompt": _visible(rid, user)["evidence"]["prompt"]}
+
+
+# ---------- knowledge-graph explorer ----------
+
+async def _graph(fn, *args):
+    if not kg.ready:
+        kg.connect()
+    if not kg.ready:
+        raise HTTPException(503, f"Knowledge graph ({kg.name}) is not reachable: {kg.error}")
+    return await asyncio.to_thread(fn, *args)
+
+
+async def _with_names(proteins):
+    names = await literature.protein_names([p["uniprot_id"] for p in proteins])
+    for p in proteins:
+        p.update(names.get(p["uniprot_id"], {}))
+
+
+@app.get("/api/kg/stats")
+async def kg_stats(user=Depends(auth.current_user)):
+    return await _graph(explore.stats)
+
+
+@app.get("/api/kg/search")
+async def kg_search(q: str = Query("", max_length=100), user=Depends(auth.current_user)):
+    r = await _graph(explore.search, q)
+    await _with_names(r["proteins"])
+    return r
+
+
+@app.get("/api/kg/protein/{acc}")
+async def kg_protein(acc: str, user=Depends(auth.current_user)):
+    r = await _graph(explore.protein, acc.strip().upper())
+    if not r:
+        raise HTTPException(404, f"{acc} is not in the knowledge graph.")
+    rec, _ = await asyncio.gather(literature.protein_record(r["protein"]["uniprot_id"]), _with_names(r["similar"]))
+    r["uniprot"] = {k: rec.get(k) for k in ("protein_name", "gene_names", "organism", "function")}
+    return r
+
+
+@app.get("/api/kg/go/{go_id}")
+async def kg_go(go_id: str, offset: int = Query(0, ge=0), user=Depends(auth.current_user)):
+    r = await _graph(explore.go_term, go_id.strip().upper(), offset)
+    if not r:
+        raise HTTPException(404, f"{go_id} is not in the knowledge graph.")
+    await _with_names(r["proteins"])
+    return r
 
 
 @app.post("/api/results/{rid}/chat")
