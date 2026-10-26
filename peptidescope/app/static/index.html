@@ -118,10 +118,11 @@
         <div class="tabs" role="tablist" aria-label="Evidence">
           <button role="tab" data-tab="go" aria-selected="true">GO candidates <span id="n-go" class="count"></span></button>
           <button role="tab" data-tab="proteins" aria-selected="false">Neighbours <span id="n-prot" class="count"></span></button>
-          <button role="tab" data-tab="lit" aria-selected="false">Literature <span id="n-lit" class="count"></span></button>
+          <button role="tab" data-tab="lit" aria-selected="false" title="Papers linked in the knowledge graph to the GO annotations above">KG papers <span id="n-lit" class="count"></span></button>
           <button role="tab" data-tab="kegg" aria-selected="false" id="tab-btn-kegg" hidden>KEGG pathways <span id="n-kegg" class="count"></span></button>
           <button role="tab" data-tab="graph" aria-selected="false">Evidence graph</button>
           <button role="tab" data-tab="prompt" aria-selected="false">Prompt</button>
+          <button role="tab" data-tab="search" aria-selected="false" title="Search PubMed, bioRxiv, medRxiv, Semantic Scholar and OpenAlex">Literature <span id="n-search" class="count"></span></button>
         </div>
         <div class="tab" id="tab-go">
           <div id="go-consensus" class="consensus" hidden></div>
@@ -147,6 +148,24 @@
         </div>
         <div class="tab" id="tab-graph" hidden><div id="graph"></div><p class="note">Query → retrieved neighbours → their top-supported GO terms; dashed links join a GO term to a broader one among them (GO hierarchy). Double-click a node to open it.</p></div>
         <div class="tab" id="tab-prompt" hidden><pre id="prompt" class="prompt">Run an annotation to see the exact evidence sent to the model.</pre></div>
+        <div class="tab" id="tab-search" hidden>
+          <form id="search-form" class="search-form" role="search">
+            <label for="search-q" class="sr">Search query</label>
+            <input id="search-q" autocomplete="off" spellcheck="false" placeholder="Search PubMed, bioRxiv, medRxiv, Semantic Scholar and OpenAlex">
+            <button class="primary" type="submit">Search</button>
+            <button class="ghost" type="button" id="search-reset" hidden>Default query</button>
+          </form>
+          <p class="note">Searched live in PubMed, bioRxiv and medRxiv, Semantic Scholar and OpenAlex, separately from the knowledge graph.
+            The default query names what the sequence is (the protein names its closest neighbours share) and adds your question's keywords.
+            Edit it to search for anything. The annotation does not use these papers.</p>
+          <div class="search-bar">
+            <div id="search-sources" class="search-sources" role="group" aria-label="Show papers from"></div>
+            <label class="search-sort">Sort
+              <select id="search-sort"><option value="rank">Relevance</option><option value="new">Newest</option><option value="cited">Most cited</option></select></label>
+          </div>
+          <p id="search-status" class="muted small">Run or open an annotation, then search here.</p>
+          <ol id="search-list" class="search-list"></ol>
+        </div>
       </section>
     </main>
   </div>

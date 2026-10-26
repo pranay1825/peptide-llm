@@ -45,10 +45,10 @@ class Cache:
         self.db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, t REAL)")
         self.lock = threading.Lock()
 
-    def get(self, key):
+    def get(self, key, max_age=CACHE_TTL):
         with self.lock:
             row = self.db.execute("SELECT v, t FROM kv WHERE k = ?", (key,)).fetchone()
-        if row and time.time() - row[1] < CACHE_TTL:
+        if row and time.time() - row[1] < max_age:
             return json.loads(row[0])
         return None
 
@@ -128,10 +128,10 @@ async def fetch_uniprot(client, acc, sem):
 def parse_pubmed(xml_text):
     out = []
     for a in ET.fromstring(xml_text).findall(".//PubmedArticle"):
-        doi = None
-        for x in a.findall(".//ArticleId"):
-            if x.attrib.get("IdType") == "doi":
-                doi = x.text
+        # the article's own IDs only (the reference list carries the cited papers' DOIs too)
+        doi = next((x.text for x in a.findall("./PubmedData/ArticleIdList/ArticleId") if x.attrib.get("IdType") == "doi"), None)
+        authors = [f"{x.findtext('LastName')} {x.findtext('Initials') or ''}".strip()
+                   for x in a.findall(".//AuthorList/Author") if x.findtext("LastName")]
         out.append({
             "pmid": a.findtext(".//PMID"),
             "title": "".join(a.find(".//ArticleTitle").itertext()) if a.find(".//ArticleTitle") is not None else "",
@@ -139,6 +139,7 @@ def parse_pubmed(xml_text):
             "journal": a.findtext(".//Journal/Title"),
             "year": a.findtext(".//PubDate/Year") or a.findtext(".//PubDate/MedlineDate"),
             "doi": doi,
+            "authors": authors[:3], "n_authors": len(authors),
         })
     return out
 
@@ -147,7 +148,7 @@ async def fetch_pubmed(client, pmids):
     records, todo = {}, []
     for p in pmids:
         hit = cache.get(f"pubmed:{p}")
-        if hit is not None:
+        if hit is not None and "authors" in hit:   # older entries: no authors, DOI possibly a cited paper's
             records[p] = hit
         else:
             todo.append(p)

@@ -194,6 +194,21 @@ uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import 
 
 Queries take under 0.1 s on SQLite; UniProt names add 1–4 s the first time a page is opened, then come from the cache. Both backends return identical results on the test set of searches, proteins and terms. The SQLite file needs the `has_go_term_by_term` index, which `build_kg_sqlite.py` now creates; with an older `kg.sqlite`, rebuild it.
 
+## Literature tab (live search, outside the knowledge graph)
+
+The **Literature** tab, after Prompt, searches the published literature directly, separately from the papers the knowledge graph links to GO annotations (those are under **KG papers**). It runs when the tab is opened for a finished run (`app/search.py`, `GET /api/results/{id}/literature?q=`):
+
+| Source | How it is searched |
+|---|---|
+| PubMed | NCBI E-utilities, best-match order; titles, authors and abstracts from the same cached efetch as the evidence |
+| bioRxiv and medRxiv | Europe PMC, titles and abstracts of the two servers' preprints (their own API has no keyword search); OpenAlex, filtered to the two servers, when Europe PMC is unavailable |
+| Semantic Scholar | Graph API keyword search. It limits requests without a key: set `S2_API_KEY` (free) for reliable results; without one the tab says when it is busy and shows the other sources |
+| OpenAlex | Works in its Life Sciences and Health Sciences domains: journals outside PubMed, conference papers, arXiv |
+
+- **Default query:** what the sequence is, from the protein names its five closest neighbours share (`Insulin`, `"Magainin"`), with gene symbols only when no name is usable (short symbols are ambiguous elsewhere: `INS` also means inertial navigation), plus the question's own keywords. The default question and words about the answer itself ("give a bigger answer") add none. The query can be edited and run again.
+- **Results:** up to `SEARCH_PER_SOURCE` (15) per source, merged into one list: the same DOI, PMID or title is one paper, tagged with every source that has it, in relevance order (each source's first hit, then each one's second). Filter by source, sort by relevance, year or citations, open abstracts, and follow the link to the full search on each site. A search takes about 5 s and is cached for `SEARCH_CACHE_HOURS` (24).
+- The annotation does not use these papers; the LLM sees only the knowledge-graph evidence.
+
 ## Skip exact matches
 
 A query that is already in Swiss-Prot finds its own entry (and any entries with the identical sequence) at cosine 1.0, so its own curated GO terms get a vote. Tick **Skip exact matches** (API: `skip_exact: true`) to leave those entries out and see what the neighbours alone predict, e.g. when testing the method on known proteins. Only identical sequences are skipped; close homologs (cosine 0.99+) stay. The banner lists the skipped accessions, and saved runs remember the setting.
@@ -283,6 +298,7 @@ docker compose exec app python scripts/manage_users.py add admin --admin
 | POST | `/api/results/{id}/chat` | `{message}` → SSE follow-up answer |
 | POST | `/api/results/{id}/continue` | SSE continuation of an answer cut off by `LLM_MAX_TOKENS` (`done` of `/api/annotate` says `truncated`): `resume` (the answer it continues from), `token`…, `done {truncated}`. 409 if the answer is complete |
 | GET | `/api/results`, `/api/results/{id}`, `/api/results/{id}/prompt` | Saved runs and the exact prompt |
+| GET | `/api/results/{id}/literature?q=` | Literature tab: PubMed, bioRxiv/medRxiv, Semantic Scholar and OpenAlex for the run (default query when `q` is empty); `{query, default_query, sources[{key, label, total, url, error}], items[]}` |
 | GET | `/api/health` | Encoder, knowledge graph and LLM status |
 | GET | `/api/kg/stats`, `/api/kg/map?aspect=&size=`, `/api/kg/search?q=`, `/api/kg/protein/{accession}`, `/api/kg/go/{go_id}?offset=` | Knowledge-graph explorer |
 

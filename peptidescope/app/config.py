@@ -62,6 +62,11 @@ class Settings:
     max_pubmed_records: int = int(_env("MAX_PUBMED_RECORDS", "12"))
     max_abstract_chars: int = int(_env("MAX_ABSTRACT_CHARS", "3500"))
     cache_db: str = _env("CACHE_DB", str(APP_ROOT / "data/cache.sqlite"))
+    # Literature tab (app/search.py): Semantic Scholar rate-limits requests without a key (free, from
+    # semanticscholar.org/product/api); results per source, and how long a search stays cached
+    s2_api_key: str | None = _env("S2_API_KEY")
+    search_per_source: int = int(_env("SEARCH_PER_SOURCE", "15"))
+    search_cache_hours: float = float(_env("SEARCH_CACHE_HOURS", "24"))
 
     # --- LLM (step 9) ---
     llm_provider: str = _env("LLM_PROVIDER", "local")

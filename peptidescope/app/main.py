@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, explore, literature, llm, pipeline
+from . import auth, explore, literature, llm, pipeline, search
 from .config import settings
 from .kg import kg
 from .retrieval import retriever
@@ -151,6 +151,12 @@ def result(rid: str, user=Depends(auth.current_user)):
 @app.get("/api/results/{rid}/prompt")
 def result_prompt(rid: str, user=Depends(auth.current_user)):
     return {"prompt": _visible(rid, user)["evidence"]["prompt"]}
+
+
+@app.get("/api/results/{rid}/literature")
+async def result_literature(rid: str, q: str = Query("", max_length=500), user=Depends(auth.current_user)):
+    """Literature tab: PubMed, bioRxiv/medRxiv, Semantic Scholar and OpenAlex, independent of the knowledge graph."""
+    return await search.for_run(_visible(rid, user), q)
 
 
 # ---------- knowledge-graph explorer ----------

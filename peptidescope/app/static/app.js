@@ -121,6 +121,8 @@ $("#history").addEventListener("click", async (e) => {
   renderChat(r.chat);
   $("#chat").hidden = false;
   api(`/api/results/${r.id}/prompt`).then((p) => ($("#prompt").textContent = p.prompt)).catch(() => {});
+  state.saved = true;
+  if (tabOpen("search")) searchIfNeeded();
   loadHistory();
 });
 
@@ -144,6 +146,8 @@ function resetView() {
   $("#chat").hidden = true; $("#chat-log").innerHTML = "";
   $("#prompt").textContent = "";
   state.data = {}; state.note = "";
+  state.saved = false;
+  resetSearch();
   renderSummary();
 }
 
@@ -275,7 +279,7 @@ function renderSummary() {
     items.push(`<button type="button" class="sum kegg" data-open="kegg"><span>KEGG pathway</span><b>${esc(p.name || p.map_id)}</b>
       <em>${kegg.total_pathways > 1 ? `+${kegg.total_pathways - 1} more` : ""}</em></button>`);
   }
-  if (articles) items.push(`<button type="button" class="sum papers" data-open="lit"><span>Literature</span><b>${articles.length} paper${articles.length === 1 ? "" : "s"}</b></button>`);
+  if (articles) items.push(`<button type="button" class="sum papers" data-open="lit"><span>KG papers</span><b>${articles.length} paper${articles.length === 1 ? "" : "s"}</b></button>`);
   el.innerHTML = items.join("");
   el.hidden = false;
 }
@@ -473,6 +477,89 @@ document.querySelector(".tabs").addEventListener("click", (e) => {
   document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
   document.querySelectorAll(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + b.dataset.tab));
   if (b.dataset.tab === "graph") drawGraph();
+  if (b.dataset.tab === "search") searchIfNeeded();
+});
+
+// ---------- Literature tab: PubMed, bioRxiv/medRxiv, Semantic Scholar and OpenAlex (app/search.py) ----------
+// Searched when the tab opens, for a saved run (an annotation is saved when it finishes); independent of the
+// knowledge graph and of the annotation.
+const SOURCE_LABEL = { pubmed: "PubMed", preprints: "bioRxiv / medRxiv", s2: "Semantic Scholar", openalex: "OpenAlex" };
+const tabOpen = (t) => !$(`#tab-${t}`).hidden;
+function resetSearch() {
+  state.search = null;
+  $("#search-q").value = ""; $("#search-reset").hidden = true;
+  $("#search-sources").innerHTML = ""; $("#search-list").innerHTML = ""; $("#n-search").textContent = "";
+  $("#search-status").textContent = state.saved ? "" : "Run or open an annotation, then search here.";
+}
+function searchIfNeeded() {
+  if (!state.saved || !state.resultId) {
+    $("#search-status").textContent = state.busy ? "The search opens when the annotation finishes." : "Run or open an annotation, then search here.";
+    return;
+  }
+  if (state.search?.rid !== state.resultId) runSearch("");
+}
+async function runSearch(q) {
+  const rid = state.resultId;
+  state.search = { rid, data: null, filter: "all" };
+  $("#search-status").textContent = "Searching PubMed, bioRxiv, medRxiv, Semantic Scholar and OpenAlex…";
+  $("#search-list").innerHTML = ""; $("#search-sources").innerHTML = ""; $("#n-search").textContent = "";
+  try {
+    const d = await api(`/api/results/${rid}/literature?q=${encodeURIComponent(q)}`);
+    if (state.search?.rid !== rid) return;            // another run was opened meanwhile
+    state.search.data = d;
+    $("#search-q").value = d.query;
+    $("#search-reset").hidden = !d.default_query || d.query === d.default_query;
+    renderSearch();
+  } catch (err) {
+    if (state.search?.rid === rid) $("#search-status").textContent = `The search failed: ${err.message}`;
+  }
+}
+const fmtN = (n) => (n == null ? "" : n.toLocaleString());
+function paperAuthors(p) {
+  if (!p.authors?.length) return "";
+  return esc(p.authors.join(", ")) + (p.n_authors > p.authors.length ? " et al." : "");
+}
+function renderSearch() {
+  const { data: d, filter } = state.search;
+  const counts = { all: d.items.length };
+  d.items.forEach((p) => p.sources.forEach((s) => (counts[s] = (counts[s] || 0) + 1)));
+  $("#n-search").textContent = d.items.length || "";
+  $("#search-sources").innerHTML =
+    `<button type="button" class="src-chip" data-src="all" aria-pressed="${filter === "all"}">All <b>${counts.all}</b></button>` +
+    d.sources.map((s) => s.error
+      ? `<span class="src-chip src-${s.key} off" title="${esc(s.error)}">${esc(s.label)} <b>unavailable</b></span>`
+      : `<button type="button" class="src-chip src-${s.key}" data-src="${s.key}" aria-pressed="${filter === s.key}"
+           title="${fmtN(s.total)} matches in ${esc(s.label)}; the top ${counts[s.key] || 0} are listed">${esc(s.label)} <b>${counts[s.key] || 0}</b></button>`).join("");
+  const order = $("#search-sort").value;
+  const items = d.items.filter((p) => filter === "all" || p.sources.includes(filter));
+  const year = (p) => +(p.year || 0);
+  if (order === "new") items.sort((a, b) => year(b) - year(a) || a.rank - b.rank);
+  if (order === "cited") items.sort((a, b) => (b.cited_by ?? -1) - (a.cited_by ?? -1) || a.rank - b.rank);
+  const errors = d.sources.filter((s) => s.error).map((s) => s.error);
+  const links = d.sources.filter((s) => !s.error).map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`);
+  $("#search-status").innerHTML = (items.length ? `${items.length} paper${items.length === 1 ? "" : "s"}. ` : "No papers found for this query. ")
+    + (links.length ? `See every match on ${links.join(", ")}.` : "") + (errors.length ? ` ${errors.map(esc).join(" ")}` : "");
+  $("#search-list").innerHTML = items.map((p) => `<li class="paper">
+      <a class="paper-title" href="${esc(p.url || "#")}" target="_blank" rel="noopener">${esc(p.title)}</a>
+      <div class="paper-meta">${paperAuthors(p)}${p.venue ? ` <i>${esc(p.venue)}</i>` : ""}${p.year ? ` <span>${esc(p.year)}</span>` : ""}</div>
+      <div class="paper-tags">${p.sources.map((s) => `<span class="src-tag src-${s}">${SOURCE_LABEL[s] || s}</span>`).join("")}
+        ${p.preprint ? `<span class="src-tag pre">Preprint</span>` : ""}
+        ${p.cited_by != null ? `<span class="cites" title="Citations counted by ${p.sources.includes("s2") ? "Semantic Scholar" : "OpenAlex or Europe PMC"}">${fmtN(p.cited_by)} citation${p.cited_by === 1 ? "" : "s"}</span>` : ""}
+        ${p.pmid ? `<a class="pmid" href="https://pubmed.ncbi.nlm.nih.gov/${esc(p.pmid)}/" target="_blank" rel="noopener">PMID ${esc(p.pmid)}</a>` : ""}
+        ${p.doi ? `<a class="doi" href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>
+      ${p.abstract ? `<details><summary>Abstract</summary><p>${esc(p.abstract)}</p></details>` : ""}</li>`).join("");
+}
+$("#search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (state.saved && state.resultId) runSearch($("#search-q").value.trim());
+});
+$("#search-reset").addEventListener("click", () => runSearch(""));
+$("#search-sort").addEventListener("change", () => state.search?.data && renderSearch());
+$("#search-sources").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-src]");
+  if (!b || !state.search?.data) return;
+  state.search.filter = b.dataset.src;
+  renderSearch();
 });
 
 // ---------- run ----------
@@ -521,6 +608,8 @@ $("#query-form").addEventListener("submit", async (e) => {
     document.querySelectorAll("#stages li.active").forEach((li) => (li.className = "failed"));
   } finally {
     state.busy = false; $("#run").disabled = false; $("#run").textContent = "Annotate";
+    state.saved = !!state.resultId;       // the run is saved when the stream ends, even after an LLM error
+    if (tabOpen("search")) searchIfNeeded();
     loadHistory();
   }
 });
