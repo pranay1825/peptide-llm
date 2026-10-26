@@ -1,0 +1,23 @@
+#!/bin/bash
+# KOfam KO assignment: one array task per profile chunk, each searching all sequences.
+# CPU only (no GPU needed). Edit the resource lines for your cluster; add "#PBS -q <queue>" if needed.
+# PBS Pro syntax. For Torque, replace the next two lines with:
+#   #PBS -t 0-63
+#   #PBS -l nodes=1:ppn=8,mem=4gb
+#PBS -J 0-63
+#PBS -l select=1:ncpus=8:mem=4gb
+#PBS -l walltime=06:00:00
+#PBS -N kofam
+#PBS -j oe
+#PBS -o logs/
+
+cd "${PBS_O_WORKDIR:-$(dirname "$0")}"
+I=${PBS_ARRAY_INDEX:-${PBS_ARRAYID:?not running as an array task}}
+C=$(printf "chunk_%03d" "$I")
+if [ -f "results/$C.done" ]; then echo "$C already done"; exit 0; fi
+echo "$C on $(hostname), $(date)"
+hmmer/bin/hmmsearch --cpu "${NCPUS:-8}" --noali -o /dev/null -T "$(cat "chunks/$C.T")" \
+  --tblout "results/$C.tbl.part" "chunks/$C.hmm" sequences.fasta
+mv "results/$C.tbl.part" "results/$C.tbl"
+touch "results/$C.done"
+echo "$C finished $(date)"

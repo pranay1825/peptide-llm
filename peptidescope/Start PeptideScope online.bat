@@ -5,7 +5,7 @@ REM "Stop PeptideScope.bat" ends both.
 set LINK=https://46x5l94n-8000.inc1.devtunnels.ms
 
 curl.exe -s -o nul --noproxy "*" http://localhost:8000/ || start "PeptideScope app" wsl --cd "%~dp0." bash ./run_local.sh
-tasklist /FI "IMAGENAME eq devtunnel.exe" | find /i "devtunnel.exe" >nul || start "PeptideScope public link" "%~dp0tools\devtunnel.exe" host peptidescope
+wsl pgrep -x devtunnel >nul || start "PeptideScope public link" wsl --cd "%~dp0." bash ./tools/devtunnel.sh host peptidescope
 
 echo Loading PeptideScope (about 30 seconds the first time)...
 set /a tries=0

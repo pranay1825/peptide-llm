@@ -18,7 +18,10 @@ rsync -rt --delete --max-size=10M \
   --exclude '/duplicates/' --exclude '/_duplicates*/' \
   --exclude '/Environment (HPC offline install)/' \
   --exclude '__pycache__/' --exclude '*.pyc' \
+  --exclude 'br08901.keg' --exclude 'ko_pathway.tsv' --exclude 'pathway_list.tsv' --exclude 'kegg_gene_ko.tsv.gz' \
+  --exclude 'kofam_predicted.tsv' --exclude 'validation_kegg_kos.tsv' \
   "$LLM/Server_files/Peptide_llm/" pipeline/
+# (KEGG data, Steps 7b and 7d, stays out: KEGG may not be redistributed. The scripts that make it are synced.)
 
 # HPC offline install: record what was staged instead of copying 1.9 GB of public wheels + a venv
 env_dir="pipeline/Environment (HPC offline install)"
@@ -29,11 +32,11 @@ mkdir -p "$env_dir"
 rsync -rt --delete \
   --exclude '/.env' --exclude '/data/' --exclude '/.venv/' \
   --exclude '/deploy/huggingface/space.env' --exclude '/deploy/huggingface/space_users.json' \
-  --exclude '/tools/devtunnel.exe' \
+  --exclude '/tools/devtunnel.exe' --exclude '/*.zip' \
   --exclude '__pycache__/' --exclude '*.pyc' \
   "$LLM/peptide-rag-app/" peptidescope/
 
 mkdir -p docs
-cp -p "$LLM/peptide_rag_pipeline_complete_documentation.pdf" "$LLM/pipeline_documentation.docx" \
-      "$LLM/rag_based_llm_pipeline.webp" docs/
+cp -p "$LLM/Documents/peptide_rag_pipeline_complete_documentation.pdf" "$LLM/Documents/pipeline_documentation.docx" \
+      "$LLM/Documents/rag_based_llm_pipeline.webp" docs/
 echo "Synced. Review with: git status"

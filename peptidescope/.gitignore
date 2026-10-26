@@ -6,3 +6,6 @@ __pycache__/
 deploy/huggingface/space.env
 deploy/huggingface/space_users.json
 tools/devtunnel.exe
+# KEGG layer: local use only (KEGG data may not be redistributed)
+*kegg*.sqlite
+kegg_import/

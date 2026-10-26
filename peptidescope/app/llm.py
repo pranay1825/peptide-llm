@@ -74,7 +74,9 @@ def _extra(cfg):
     return {}
 
 
-async def stream_chat(messages, max_tokens=None):
+async def stream_chat(messages, max_tokens=None, info=None):
+    """Yield the reply's text. If `info` is a dict, it gets the stream's finish_reason ("length" when
+    the reply ran into max_tokens and was cut off)."""
     cfg = settings.llm
     for attempt in range(3):
         try:
@@ -99,6 +101,8 @@ async def stream_chat(messages, max_tokens=None):
     async for chunk in stream:
         if not chunk.choices:
             continue
+        if info is not None and chunk.choices[0].finish_reason:
+            info["finish_reason"] = chunk.choices[0].finish_reason
         delta = chunk.choices[0].delta.content or ""
         if delta and (text := think.feed(delta)):
             yield text

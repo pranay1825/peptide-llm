@@ -4,8 +4,10 @@ A web app that annotates the likely function of a peptide sequence and shows the
 
 ```
 sequence ─► fine-tuned ESM-2 embedding ─► FAISS top-k Swiss-Prot neighbours
-        ─► knowledge graph (Neo4j or SQLite): GO terms ranked by support
-        ─► UniProt records + PubMed abstracts (curated citations)
+        ─► knowledge graph (Neo4j or SQLite): GO terms ranked by support,
+            each with the papers its annotations cite (Paper ─SUPPORTS─► GO term);
+            the GO hierarchy (is_a / part_of) adds propagated support and the consensus terms
+        ─► PubMed abstracts of those papers, chosen per GO term; UniProt records for names/function
         ─► LLM writes the six-part, evidence-only annotation (streamed)
 ```
 
@@ -17,7 +19,7 @@ The prompt, the ranking rule (support = number of neighbours carrying the term, 
 |---|---|---|
 | Encoder | `facebook/esm2_t12_35M_UR50D` + `best_finetuned_encoder.pt` | Step 4 on the HPC cluster (epoch 10, val loss 0.00160) |
 | Vector index | `swissprot_finetuned.faiss` + `ids.json` | Step 5; 572,819 × 480 IndexFlatIP over L2-normalised embeddings |
-| Knowledge graph | Neo4j 5 (or the same graph as one 58 MB SQLite file), 575,503 proteins, 28,507 GO terms, 3.37M edges | See the `global-knowledge-graph` repo |
+| Knowledge graph | Neo4j 5 (or the same graph as one 144 MB SQLite file), 575,503 proteins, 28,507 GO terms, 3.37M edges, 159,903 papers linked to the GO terms they support, and the GO hierarchy (51,558 parent links) | See the `global-knowledge-graph` repo |
 | LLM | Qwen3 4B (Q4_K_M) served by llama.cpp on the CPU | Free and local; switchable to free APIs |
 
 ### Pooling must match the index
@@ -26,7 +28,7 @@ The prompt, the ranking rule (support = number of neighbours carrying the term, 
 
 ## Run on this PC
 
-**Windows:** double-click `Start PeptideScope.bat` (only on this PC) or `Start PeptideScope online.bat` (also at the public link, see below). It starts the web app, plus Neo4j and the local LLM when `.env` uses them (`KG_BACKEND=neo4j`, `LLM_PROVIDER=local`; currently it uses SQLite and Groq), and opens http://localhost:8000 when ready (the encoder and 1.1 GB index take about 30 s to load). Keep its window open while you use the app. `Stop PeptideScope.bat` stops the app and the LLM; Neo4j keeps running until you use `neo4j_docker\2_stop.bat`.
+**Windows:** double-click `Start PeptideScope.bat` (only on this PC) or `Start PeptideScope online.bat` (also at the public link, see below). It starts the web app, plus Neo4j and the local LLM when `.env` uses them (`KG_BACKEND=neo4j`, `LLM_PROVIDER=local`; currently it uses SQLite and Groq), and opens http://localhost:8000 when ready (the encoder and 1.1 GB index take about 30 s to load). Keep its window open while you use the app. `Stop PeptideScope.bat` stops the app and the LLM; Neo4j keeps running until you use `knowledge_graph_global\neo4j_docker\2_stop.bat`.
 
 **WSL:**
 
@@ -84,9 +86,96 @@ Override the model with `LLM_MODEL=` if a provider renames or retires its free m
 
   then run `wsl --shutdown` from PowerShell and start again.
 
+## Literature in the knowledge graph
+
+Papers are part of the graph, linked to the GO term they support: `(:Paper {pmid})-[:SUPPORTS {uniprot_id, evidence}]->(:GOTerm)`. UniProt records, for each GO annotation of a protein, the PubMed papers it rests on; `knowledge_graph_global/add_literature.py` turns those into `papers.csv` and `supports.csv` next to the other import CSVs. Only annotations that are already HAS_GO_TERM edges are kept. From UniProt release 2026_03: 159,903 papers and 606,364 SUPPORTS edges, which back 527,566 of the 3.37M protein–GO pairs. The other pairs rest on electronic (IEA) or curator inferences that cite no paper, so many GO terms have no papers.
+
+At query time each ranked GO term carries the papers behind its supporting neighbours' annotations. The literature step takes them in turns, the best paper of each top term, then the second best, and so on, up to `MAX_PUBMED_RECORDS`. Within a term, experimental evidence (EXP, IDA, IPI, IMP, IGI, IEP) comes first, then high-throughput, then curator statements. Each abstract therefore arrives tied to the function it supports, and the prompt lists the linked papers under each GO term. Previously the app took the papers a neighbour's whole UniProt entry cited, which might not concern any predicted function. The graph stores only PMIDs; titles and abstracts come from PubMed and are cached for 30 days.
+
+To rebuild the literature (about 1 minute plus a 45 MB download):
+
+```bash
+curl -o swissprot_go_evidence.json.gz \
+  "https://rest.uniprot.org/uniprotkb/stream?query=reviewed:true&fields=accession,go&format=json&compressed=true"
+uv run --with ijson python ../knowledge_graph_global/add_literature.py swissprot_go_evidence.json.gz
+uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import ~/peptide_models/kg.sqlite
+# Neo4j: setup_neo4j.sh imports them in a full rebuild; load_literature.cypher adds them to a running server
+```
+
+## GO hierarchy
+
+The graph stores each protein's direct GO annotations. GO is a hierarchy, though: a protein annotated with "defense response to Gram-positive bacterium" also has "defense response to bacterium", "defense response" and every term up to the root (the true path rule). `knowledge_graph_global/add_go_hierarchy.py` turns `go-basic.obo` into graph data:
+
+```
+(:GOTerm)-[:IS_A]->(:GOTerm)   (:GOTerm)-[:PART_OF]->(:GOTerm)   (obsolete :GOTerm)-[:REPLACED_BY]->(:GOTerm)
+```
+
+That is 46,313 is_a and 5,027 part_of links, the same two relations the CAFA-style evaluation propagates over. It adds 2,620 broader terms that no protein is annotated with directly, so every term reaches its root, and each term's `propagated_count` (proteins annotated with it or a more specific term). The regulates links are left out, because regulating a process is not taking part in it. 402 annotated terms are obsolete in the GO release used, because the annotations are older than the ontology. The 218 of them that GO gives a single replacement link to it: for example, GO:0005615 obsolete extracellular space (9,731 proteins) → GO:0005576 extracellular region. The rest list only "consider" alternatives (such as obsolete unfolded protein binding) and stay unlinked.
+
+The app loads the hierarchy into memory once (31,127 terms and 51,558 links; 0.1 s from SQLite, 2 s from Neo4j), so both backends return identical results; the step adds under 1 ms to an annotation. A graph built without the hierarchy still works, and the new columns, boxes and prompt lines then don't appear.
+
+In an annotation:
+
+- **The ranking is unchanged.** GO terms are still ranked by direct support, then max cosine, then GO ID, as in steps 8–9, so earlier results reproduce. Ranking by propagated support would put the broadest terms first.
+- **"With more specific"** (a GO tab column; in the prompt, "Support count: 8 (10 incl. more specific terms)"): the neighbours carrying the term or any more specific term below it. For magainin 2, "defense response" goes from 8 to 10 of 10, because the other two neighbours carry "defense response to bacterium" and "defense response to fungus".
+- **Consensus through the GO hierarchy** (a box above the GO table, and a short section in the prompt): the most specific terms that more than half of the neighbours found in the graph carry this way, each with its path from the root. A qualifying term is left out when a more specific qualifying term lies below it, and obsolete terms give way to their replacement. Up to 6 per aspect are shown. For insulin: positive regulation of protein secretion, glucose homeostasis, glucose metabolic process, cellular response to oxygen-containing compound (6 neighbours directly, 10 counting more specific terms), hormone activity, insulin receptor binding (6/10) and extracellular region (10/10: one neighbour directly, nine through obsolete extracellular space).
+- **Evidence graph:** dashed arrows join a shown GO term to a broader term that is also shown.
+- **Explorer:** a GO term page shows its path from the root, its parents and children (with the link type and protein counts) and "N proteins including more specific terms", and draws parents and children in the neighbourhood. Broader terms with no direct annotation have pages too (GO:0008150 biological_process: 470,469 proteins including more specific terms).
+
+Caveats:
+
+- The consensus measures agreement, not confidence. When the neighbours are unrelated it falls back to broad terms: across 300 sets of 10 random Swiss-Prot proteins it found 3.5 consensus terms on average, mostly generic ones. The path shows how general a term is.
+- The evaluation propagates over the same links, but it scores a broader term by the highest support among its descendants. The app counts the distinct neighbours carrying the term or a descendant, which is never lower.
+- The prompt section is kept short (about 1,300 characters for insulin). Groq's free tier caps a request at 8,000 tokens, including the 1,800 reserved for the answer. A first, longer version pushed insulin (with KEGG) to 8,171 tokens; the current one keeps it under the limit. Since the KofamScan predictions, rich queries can still run over, so the pipeline now checks the size (`fit_prompt`): when the prompt plus `LLM_MAX_TOKENS` would exceed `LLM_TOKEN_LIMIT` (default 8000, at about 3.3 characters a token), abstracts are cut shorter, then fewer GO terms are listed (down to 12), then the lowest-priority papers are left out. The KEGG section lists each pathway's supporting proteins only through its KO groups. Insulin now fits (abstracts 300 characters, 18 GO terms). Raise `LLM_TOKEN_LIMIT` for a provider with a larger limit.
+- An answer that runs into `LLM_MAX_TOKENS` is saved as cut off, and the app shows **Continue answer** under it (also when the run is reopened from history). Continuing sends the evidence prompt, the answer so far and an instruction to carry on (`CONTINUE_RULES`) within the same `LLM_TOKEN_LIMIT`. The answer is first trimmed back to its last complete line, so the model restarts on a clean line or table row. Each continuation keeps 1,000 tokens for its reply. When the whole answer no longer fits, only its end is sent, with the headings already written, so finished sections are not repeated. A continuation that restarts the current section from its heading replaces the cut-off part. The result is appended to the saved answer and can be continued again if it is cut off too. Tested on insulin and IL-6, with the first answer capped at 500–700 tokens: one continuation completed all six sections, each exactly once.
+
+To rebuild (about 20 s):
+
+```bash
+python3 ../knowledge_graph_global/add_go_hierarchy.py          # writes neo4j_import/go_*.csv
+uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import ~/peptide_models/kg.sqlite
+# Neo4j: setup_neo4j.sh imports them in a full rebuild; load_go_hierarchy.cypher adds them to a running server
+```
+
+## GO definitions
+
+Every GO term carries its definition from `go-basic.obo` (the release the graph uses, 2026-07-26): `add_go_hierarchy.py` writes it to `go_term_stats.csv`, `build_kg_sqlite.py` stores it in `go_terms.definition` and Neo4j in `GOTerm.definition`. The app loads the definitions with the GO hierarchy and shows them under each term in the GO tab (two lines, the rest on hover), under each consensus term, and in full on the explorer's GO term pages. They are not added to the LLM prompt, which has no room for them on the free Groq tier. Results saved before October 25 have none.
+
+## KEGG pathways (on this machine only)
+
+KEGG is linked into the graph as two more node types, reached from the proteins:
+
+```
+(:Protein)-[:IN_ORTHOLOG]->(:KO)-[:IN_PATHWAY]->(:Pathway)-[:ASSOCIATED_WITH {shared, jaccard}]->(:GOTerm)
+```
+
+A KO (KEGG Orthology group) collects genes that do the same job in different species, e.g. haemoglobin alpha P69905 → `hsa:3039` → K13822. Pathways are KEGG's species-neutral reference maps (map00010 Glycolysis / Gluconeogenesis), so proteins from any organism meet at the same node. KEGG maps nothing to GO; `ASSOCIATED_WITH` links each pathway to the 25 GO terms its proteins share most (Jaccard over proteins, at least 3 shared).
+
+Built in October 2026: 424,300 of the 575,503 proteins (74%) have a KO, and 295,428 of them reach at least one pathway. That gives 24,195 KO nodes, 503 pathways, 424,395 Protein→KO, 44,605 KO→pathway and 12,122 pathway→GO links. Two organism codes that KEGG rejected (ebe, edh) are left out. Coverage is uneven: KEGG only holds genes of sequenced genomes, so a peptide whose neighbours come from organisms without a KEGG genome (many amphibian peptides, for example) gets little or no KEGG evidence.
+
+**Predicted KOs.** To fill that gap, KofamScan (Step 7d: HMMER against KEGG's KOfam profiles, each with a score threshold) predicted a KO for 63,213 of the 151,203 proteins without one. All 67,201 predictions are in the graph as `IN_ORTHOLOG` links with `source: 'kofam'`, the score, the KO's threshold and the F-measure of its profile; KEGG's links stay as they were and win wherever a protein has both. 5,337 predictions come from profiles with an F-measure below 0.7 and are flagged `low_confidence`: on 10,000 proteins with known KEGG KOs, 99.4% of predictions with F ≥ 0.9 agreed with KEGG, 92.9% with 0.7–0.9 but only 59.1% below 0.7. The haemoglobins show why: the HBE profile (K13825, F 0.44) also catches β-globins, so 368 of them are predicted as HBE, all flagged. With the predictions, 487,513 proteins have a KO (85%) and 24,993 KO nodes, 45,534 KO→pathway and 491,596 Protein→KO links exist. `kegg.sqlite` is 28 MB (the one before predictions is kept as `kegg_before_kofam.sqlite`). SQLite and Neo4j return the same results on every KEGG query, predictions included.
+
+Predicted links count towards support like KEGG's, and are marked wherever they appear: each supporting protein carries `link` (`kegg`, `predicted` or `low`), each KO and pathway how many supporting proteins reach it only through predictions (`predicted`) and only through low-confidence ones (`low_confidence`). In the **KEGG pathways** tab, predicted neighbours are dashed chips and low-confidence ones red, with *predicted* / *low confidence* tags on the KO or pathway; the prompt marks them "KOfam-predicted" and "LOW CONFIDENCE" and tells the model to treat the latter as tentative. The explorer labels them on protein, KO and pathway pages (score, threshold and F-measure on the protein page; dashed, red graph edges). Pathway → GO associations are still computed from KEGG's own links.
+
+- **Annotations:** the neighbours' KOs and pathways are ranked by support, like GO terms (support = neighbours in the KO or pathway). A KO often sits in dozens of pathways, so ties go to the smaller, more specific pathway: for insulin, MODY, type II diabetes and insulin secretion rank above generic maps such as MAPK signalling. They appear in a **KEGG pathways** tab, and the prompt gets a KEGG section, marked as orthology-based context rather than direct evidence. Global overview maps (map01100 Metabolic pathways and the like) are left out of the ranking because they contain thousands of KOs.
+- **Explorer:** KO and pathway pages (`#kg/ko/K13822`, `#kg/pathway/map00010`) with their proteins, KOs, pathways and associated GO terms; a KEGG section on protein pages; associated pathways on GO term pages; search by KO, map ID or pathway name; and a **Pathways** overlay on the map (purple diamonds).
+
+**Local use only.** KEGG data is free for academic use through its REST API but may not be redistributed. The downloads (`~/peptide_models/kegg/`), the CSVs (`knowledge_graph_global/kegg_import/`) and `kegg.sqlite` stay on this PC: they are kept out of `kg.sqlite` (a public release asset), the GitHub repository and the Hugging Face Space. The SQLite backend attaches `KEGG_SQLITE` (default `data/kegg.sqlite`) when the file exists; without it the app works as before and the KEGG tab, sections and overlay do not appear.
+
+To rebuild (about 45 minutes, almost all of it one KEGG REST call per organism, three at a time; re-runs reuse the downloads):
+
+```bash
+python3 ../knowledge_graph_global/add_kegg.py            # downloads into ~/peptide_models/kegg, writes kegg_import/
+python3 ../knowledge_graph_global/add_kofam_predictions.py   # the KofamScan predictions (Step 7d), writes kegg_import/kofam_*.csv
+uv run python scripts/build_kegg_sqlite.py ../knowledge_graph_global/kegg_import ~/peptide_models/kegg.sqlite
+# .env: KEGG_SQLITE=/home/<you>/peptide_models/kegg.sqlite
+# Neo4j: setup_neo4j.sh imports kegg_import/ in a full rebuild; load_kegg.cypher, then load_kofam_predictions.cypher,
+#        add it to a running server
+```
+
 ## Knowledge graph without Neo4j
 
-`scripts/build_kg_sqlite.py` turns the Neo4j import CSVs into one read-only SQLite file (105 MB with the term index the explorer uses, built in about 15 s). Set `KG_BACKEND=sqlite` and `KG_SQLITE=<path>` to use it instead of the Neo4j server. On 300 random 10-protein queries it returned the same GO terms, supports and order as Neo4j, in 0.5 ms instead of 4 ms.
+`scripts/build_kg_sqlite.py` turns the Neo4j import CSVs into one read-only SQLite file (144 MB with the literature, the GO hierarchy and the explorer's indexes, built in about 15 s). Set `KG_BACKEND=sqlite` and `KG_SQLITE=<path>` to use it instead of the Neo4j server. On 300 random 10-protein queries it returned the same GO terms, supports and order as Neo4j, in 0.5 ms instead of 4 ms.
 
 ```bash
 uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import ~/peptide_models/kg.sqlite
@@ -96,11 +185,12 @@ uv run python scripts/build_kg_sqlite.py ../knowledge_graph_global/neo4j_import 
 
 **Knowledge graph** in the top bar browses the whole global graph the annotations use (575,503 proteins, 28,507 GO terms, 3.37M links), on either backend and without Neo4j Browser:
 
-- **Overview:** graph-wide counts and the most used terms per aspect.
-- **Search:** UniProt accession (prefix), GO ID, or words from a GO term name. Protein names are not in the graph, so they cannot be searched.
-- **Protein page:** its GO terms, most specific first, and the proteins sharing the most of its specific terms (terms on at most 5,000 proteins), with the UniProt name, organism and function.
-- **GO term page:** its proteins, 50 per page with UniProt names, and the terms most often annotated together with it, ranked by Jaccard overlap. For terms on more than 5,000 proteins the overlap is estimated from the first 5,000 by accession.
-- Each page draws the one-hop neighbourhood; clicking a node moves there. Pages have their own links (`#kg/protein/P69905`, `#kg/go/GO:0042742`), and the GO and Neighbours tables of an annotation link into the explorer ("graph").
+- **Overview:** graph-wide counts, the most used terms per aspect, and a **map of the whole graph**: the 100, 150 or 300 most used GO terms (all aspects or one), sized by protein count and joined by shared proteins. Links are ranked by Jaccard overlap and the strongest (about three per term) are drawn, so functional neighbourhoods such as translation/ribosome or transcription/DNA binding form visible clusters. The 150 most used terms carry 45% of all protein → GO links. Zoom, pan, and click a term to open it. Each map is computed once (1–6 s) and cached; the default one is built when the app starts.
+- **Search:** UniProt accession (prefix), GO ID, words from a GO term name, a paper as PMID 123, and (with KEGG) a KO, map ID or pathway name. Protein names are not in the graph, so they cannot be searched.
+- **Protein page:** its GO terms, most specific first, with the papers behind each annotation, and the proteins sharing the most of its specific terms (terms on at most 5,000 proteins), with the UniProt name, organism and function.
+- **GO term page:** its path from the root, its parents and children in the GO hierarchy, its proteins (50 per page with UniProt names), the papers supporting it (the 50 newest, with titles), and the terms most often annotated together with it, ranked by Jaccard overlap. For terms on more than 5,000 proteins the overlap is estimated from the first 5,000 by accession.
+- **Paper page** (search `PMID 19740759`): the paper's title and abstract and the GO annotations it supports, by term and protein.
+- Each page draws the one-hop neighbourhood; clicking a node moves there. Pages have their own links (`#kg/protein/P69905`, `#kg/go/GO:0042742`, `#kg/paper/19740759`), and the GO and Neighbours tables of an annotation link into the explorer ("graph").
 
 Queries take under 0.1 s on SQLite; UniProt names add 1–4 s the first time a page is opened, then come from the cache. Both backends return identical results on the test set of searches, proteins and terms. The SQLite file needs the `has_go_term_by_term` index, which `build_kg_sqlite.py` now creates; with an older `kg.sqlite`, rebuild it.
 
@@ -116,6 +206,22 @@ uv run python scripts/build_seq_hashes.py "../Server_files/Peptide_llm/Step 1 - 
 ```
 
 Without the file the app still runs, and the option reports that nothing was skipped. 88,236 of the 572,819 indexed entries share their sequence with another entry (e.g. human, chimpanzee and pygmy chimpanzee haemoglobin alpha, P69905/P69907/P69906), so one query can skip several.
+
+## Distant-neighbour warning
+
+How far the closest neighbour is predicts how reliable the annotation is. In the held-out evaluation (6,024 Swiss-Prot proteins, query excluded), the top-ranked GO term was right for:
+
+| Closest neighbour (cosine) | Share of queries | Top GO term correct |
+|---|---:|---:|
+| < 0.85 | 4% | 53% |
+| 0.85–0.90 | 4% | 76% |
+| ≥ 0.90 | 92% | 98% |
+
+Below 0.90 the run banner shows a warning quoting these numbers ("distant" below 0.85, "moderately distant" up to 0.90). The prompt gets the same warning, with an instruction not to present the annotation as established. The thresholds and numbers are `WEAK_SIMILARITY` and `MODERATE_SIMILARITY` in `app/pipeline.py`; change them together. Runs saved before the warning open without it.
+
+Example: a 147-aa bacterial globin (closest neighbour 0.753) retrieved ferritin-like proteins, and the answer called it ferritin-like. A DIAMOND search finds flavohemoproteins and bacterial haemoglobins at about 50% identity (E ≈ 10⁻⁴⁰), so the warning was deserved. With it, the answer gives the 0.753 and 53% figures in its limitations and calls the assignment tentative. The model does not always put the warning where the prompt asks (the start of section 5); the banner shows it regardless.
+
+The prompt also states the sequence length, and section 1 of the answer is limited to the sequence and its length. Before, the model added its own guesses there, such as "≈200 aa; typical size of ferritin-like proteins" for this 147-aa sequence.
 
 ## Deploying on Hugging Face Spaces (needs PRO, $9/month)
 
@@ -152,12 +258,12 @@ Accounts live in the `USERS_JSON` secret (bcrypt hashes from `space_users.json`)
 
 ## Other ways to share
 
-**Public link from this PC (in use).** Double-click `Start PeptideScope online.bat`: it starts the app and hosts it through a Microsoft dev tunnel at **https://46x5l94n-8000.inc1.devtunnels.ms**. The link stays the same every time, and works through this network's HTTP proxy, where Cloudflare's quick tunnels cannot connect. It only works while this PC is on with both windows open; `Stop PeptideScope.bat` ends both. Visitors see a one-time Microsoft "dev tunnel" notice (click Continue), then the sign-in page. `tools/devtunnel.exe` (not in git; download from https://aka.ms/TunnelsCliDownload/win-x64) is signed in with the pranay1825 GitHub account; the tunnel (`peptidescope`, anonymous connect) expires after 30 days without use. Recreate it with:
+**Public link from this PC (in use).** Double-click `Start PeptideScope online.bat`: it starts the app and hosts it through a Microsoft dev tunnel at **https://46x5l94n-8000.inc1.devtunnels.ms**. The link stays the same every time, and works through this network's HTTP proxy, where Cloudflare's quick tunnels cannot connect. It only works while this PC is on with both windows open; `Stop PeptideScope.bat` ends both. Visitors see a one-time Microsoft "dev tunnel" notice (click Continue), then the sign-in page. The tunnel runs in WSL through `tools/devtunnel.sh`, because Windows Smart App Control blocks `tools/devtunnel.exe` (it crashes with `FileLoadException` on `System.Diagnostics.TraceSource.dll`). The wrapper runs the Linux CLI at `~/.local/bin/devtunnel` (https://aka.ms/TunnelsCliDownload/linux-x64), with libicu unpacked into `~/.local/lib/icu`. It is signed in with the pranay1825 GitHub account; the tunnel (`peptidescope`, anonymous connect) expires after 30 days without use. Sign in again or recreate it from a WSL shell in this folder:
 
-```bat
-tools\devtunnel.exe user login -g -d
-tools\devtunnel.exe create peptidescope --allow-anonymous
-tools\devtunnel.exe port create peptidescope -p 8000 --protocol http
+```bash
+tools/devtunnel.sh user login -g -d
+tools/devtunnel.sh create peptidescope --allow-anonymous
+tools/devtunnel.sh port create peptidescope -p 8000 --protocol http
 ```
 
 With `LLM_PROVIDER=groq` and `KG_BACKEND=sqlite` the PC runs only the web app (~2.3 GB); a full annotation takes about 5-30 s.
@@ -175,14 +281,16 @@ docker compose exec app python scripts/manage_users.py add admin --admin
 |---|---|---|
 | POST | `/api/annotate` | `{sequence, question?, top_k?, skip_exact?}` → Server-Sent Events: `start`, `matches`, `go_terms`, `evidence`, `llm_start`, `token`…, `done` |
 | POST | `/api/results/{id}/chat` | `{message}` → SSE follow-up answer |
+| POST | `/api/results/{id}/continue` | SSE continuation of an answer cut off by `LLM_MAX_TOKENS` (`done` of `/api/annotate` says `truncated`): `resume` (the answer it continues from), `token`…, `done {truncated}`. 409 if the answer is complete |
 | GET | `/api/results`, `/api/results/{id}`, `/api/results/{id}/prompt` | Saved runs and the exact prompt |
 | GET | `/api/health` | Encoder, knowledge graph and LLM status |
-| GET | `/api/kg/stats`, `/api/kg/search?q=`, `/api/kg/protein/{accession}`, `/api/kg/go/{go_id}?offset=` | Knowledge-graph explorer |
+| GET | `/api/kg/stats`, `/api/kg/map?aspect=&size=`, `/api/kg/search?q=`, `/api/kg/protein/{accession}`, `/api/kg/go/{go_id}?offset=` | Knowledge-graph explorer |
 
 ## Verified
 
 - The worked example `MKTLLLTLVVVTIVCLDLGY` reproduces the documented step 5–8 results: the same 10 neighbours at cosine 0.900 → 0.755, GO:0012501 with support 3 (IMP:EcoCyc), and the same three E. coli K-12 papers.
 - Magainin 2 (`GIGKFLHSAKKFGKAFVGEIMNS`) retrieves ten magainins (top cosine 1.000); leading terms are extracellular region (EXP) and defense response.
+- GO hierarchy: Neo4j and SQLite return identical propagated support, consensus terms and explorer hierarchy data on 300 random sets of 10 neighbours. A headless browser shows the consensus box, the "with more specific" column, the dashed hierarchy links and the explorer's hierarchy panel, and runs saved before the hierarchy still open without them.
 - A headless browser test renders every panel (stages, GO table with evidence chips, neighbours, literature, streamed answer, graph).
 
 ## Limits of the evidence and of the model

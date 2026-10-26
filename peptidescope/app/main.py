@@ -25,12 +25,24 @@ async def lifespan(app):
     # Load the encoder + index in the background so the UI is reachable immediately.
     asyncio.get_running_loop().run_in_executor(None, retriever.load)
     kg.connect()
+    if kg.ready:   # the knowledge-graph page opens on this map; build it before the first visit
+        asyncio.get_running_loop().run_in_executor(None, explore.term_map)
     yield
     kg.close()
 
 
+class UIFiles(StaticFiles):
+    """The UI files change without a version in their URLs: browsers must check for a newer copy on every
+    load (a 304 when unchanged), or an open page keeps running the old app.js after an update."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 app = FastAPI(title="Peptide function annotator", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+app.mount("/static", UIFiles(directory=STATIC), name="static")
 
 
 def sse(gen):
@@ -59,7 +71,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 def set_session_cookie(resp, value, max_age):
@@ -105,7 +117,7 @@ async def health():
         "retriever": {"ready": retriever.ready, "error": retriever.error, "finetuned": retriever.finetuned,
                       "vectors": retriever.index.ntotal if retriever.ready else None,
                       "pooling": settings.pooling},
-        "knowledge_graph": {"backend": kg.name, "ready": kg.ready, "error": kg.error},
+        "knowledge_graph": {"backend": kg.name, "ready": kg.ready, "error": kg.error, "kegg": kg.kegg},
         "llm": await llm.health(),
     }
 
@@ -162,6 +174,14 @@ async def kg_stats(user=Depends(auth.current_user)):
     return await _graph(explore.stats)
 
 
+@app.get("/api/kg/map")
+async def kg_map(aspect: str | None = Query(None, pattern="^(BP|MF|CC)$"), size: int = 150,
+                 user=Depends(auth.current_user)):
+    if size not in explore.MAP_SIZES:
+        raise HTTPException(422, f"size must be one of {explore.MAP_SIZES}")
+    return await _graph(explore.term_map, aspect, size)
+
+
 @app.get("/api/kg/search")
 async def kg_search(q: str = Query("", max_length=100), user=Depends(auth.current_user)):
     r = await _graph(explore.search, q)
@@ -184,6 +204,39 @@ async def kg_go(go_id: str, offset: int = Query(0, ge=0), user=Depends(auth.curr
     r = await _graph(explore.go_term, go_id.strip().upper(), offset)
     if not r:
         raise HTTPException(404, f"{go_id} is not in the knowledge graph.")
+    recs, _ = await asyncio.gather(literature.paper_records([p["pmid"] for p in r["papers"]]), _with_names(r["proteins"]))
+    for p in r["papers"]:
+        p.update({k: recs.get(p["pmid"], {}).get(k) for k in ("title", "journal", "year")})
+    return r
+
+
+@app.get("/api/kg/paper/{pmid}")
+async def kg_paper(pmid: int, user=Depends(auth.current_user)):
+    r = await _graph(explore.paper, pmid)
+    if not r:
+        raise HTTPException(404, f"PMID {pmid} supports no GO annotation in the knowledge graph.")
+    accs = list(dict.fromkeys(p["uniprot_id"] for t in r["terms"] for p in t["proteins"]))
+    recs, names = await asyncio.gather(literature.paper_records([pmid]), literature.protein_names(accs[:100]))
+    r["record"] = recs.get(str(pmid), {})
+    r["names"] = names
+    return r
+
+
+@app.get("/api/kg/ko/{ko}")
+async def kg_ko(ko: str, offset: int = Query(0, ge=0), user=Depends(auth.current_user)):
+    r = await _graph(explore.ko, ko.strip().upper(), offset)
+    if not r:
+        raise HTTPException(404, f"{ko} is not in the knowledge graph (KEGG is a local-only layer).")
+    await _with_names(r["proteins"])
+    return r
+
+
+@app.get("/api/kg/pathway/{map_id}")
+async def kg_pathway(map_id: str, offset: int = Query(0, ge=0), user=Depends(auth.current_user)):
+    map_id = map_id.strip().lower()
+    r = await _graph(explore.pathway, map_id if map_id.startswith("map") else "map" + map_id, offset)
+    if not r:
+        raise HTTPException(404, f"{map_id} is not in the knowledge graph (KEGG is a local-only layer).")
     await _with_names(r["proteins"])
     return r
 
@@ -192,3 +245,11 @@ async def kg_go(go_id: str, offset: int = Query(0, ge=0), user=Depends(auth.curr
 async def chat(rid: str, body: ChatRequest, user=Depends(auth.current_user)):
     _visible(rid, user)
     return sse(pipeline.follow_up(rid, body.message.strip(), user["username"]))
+
+
+@app.post("/api/results/{rid}/continue")
+async def continue_answer(rid: str, user=Depends(auth.current_user)):
+    if not _visible(rid, user)["evidence"].get("truncated"):
+        raise HTTPException(409, "That answer is complete.")
+    auth.check_rate(user)
+    return sse(pipeline.continue_answer(rid, user["username"]))

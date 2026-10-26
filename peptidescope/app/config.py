@@ -49,6 +49,9 @@ class Settings:
     # --- Knowledge graph: "neo4j" (server) or "sqlite" (one file, scripts/build_kg_sqlite.py) ---
     kg_backend: str = _env("KG_BACKEND", "neo4j")
     kg_sqlite: str = _env("KG_SQLITE", str(APP_ROOT / "data/kg.sqlite"))
+    # KEGG layer (KO groups + pathways), local use only: KEGG data may not be redistributed, so it is a
+    # separate file (scripts/build_kegg_sqlite.py) that the SQLite backend attaches when present
+    kegg_sqlite: str = _env("KEGG_SQLITE", str(APP_ROOT / "data/kegg.sqlite"))
     neo4j_uri: str = _env("NEO4J_URI", "neo4j://localhost:7687")
     neo4j_user: str = _env("NEO4J_USER", "neo4j")
     neo4j_password: str = _env("NEO4J_PASSWORD", "kgpassword123")
@@ -68,6 +71,9 @@ class Settings:
     llm_api_key: str = _env("LLM_API_KEY") or (_env("HF_TOKEN") if _env("LLM_PROVIDER") == "huggingface"
                                                 else None) or "not-needed"
     llm_max_tokens: int = int(_env("LLM_MAX_TOKENS", "1800"))
+    # largest request the provider accepts, prompt + answer (Groq's free tier: 8,000 tokens a minute; a local
+    # llama.cpp server: its context, 8,192); a longer evidence prompt gets shorter abstracts (pipeline.fit_prompt)
+    llm_token_limit: int = int(_env("LLM_TOKEN_LIMIT", "8000"))
     llm_temperature: float = float(_env("LLM_TEMPERATURE", "0.2"))
 
     # --- Access control ---

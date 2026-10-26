@@ -11,6 +11,12 @@ swissprot_full.tsv
 train_data.json
 val_data.json
 go-basic.obo
+# KEGG data (Steps 7b, 7d): may not be redistributed
+br08901.keg
+ko_pathway.tsv
+pathway_list.tsv
+kofam_predicted.tsv
+validation_kegg_kos.tsv
 # Secrets and local state
 .env
 space.env

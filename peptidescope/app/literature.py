@@ -1,7 +1,9 @@
 """Step 6: UniProt records for retrieved proteins + PubMed abstracts, with a SQLite cache.
 
-PubMed IDs come from UniProt's own curated citation cross-references (not a keyword
-search), exactly as in step6_literature_retrieval.py.
+Papers are chosen per GO term from the knowledge graph: each ranked term carries the papers its
+supporting proteins' annotations rest on ((:Paper)-[:SUPPORTS]->(:GOTerm), see app/kg.py), so a
+retrieved abstract is tied to the function it supports instead of to a protein as a whole.
+The graph holds only PMIDs; titles and abstracts come from PubMed and are cached here.
 """
 
 import asyncio
@@ -24,6 +26,16 @@ UNIPROT_BATCH_URL = "https://rest.uniprot.org/uniprotkb/accessions"
 EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 HEADERS = {"User-Agent": "peptide-rag-app/0.1 (+https://github.com/pranay1825)"}
 CACHE_TTL = 30 * 24 * 3600
+
+TERMS_WITH_PAPERS = 25      # papers are picked for the top-ranked GO terms (the ones the prompt shows)
+# GO evidence codes, strongest first: experimental, high-throughput experimental, curator/author
+# statements; anything else (e.g. ISS, sequence similarity) comes last
+EVIDENCE_TIERS = ({"EXP", "IDA", "IPI", "IMP", "IGI", "IEP"}, {"HTP", "HDA", "HMP", "HGI", "HEP"},
+                  {"TAS", "NAS", "IC"})
+
+
+def evidence_tier(code):
+    return next((i for i, codes in enumerate(EVIDENCE_TIERS) if code in codes), len(EVIDENCE_TIERS))
 
 
 class Cache:
@@ -158,28 +170,52 @@ async def fetch_pubmed(client, pmids):
     return [records[p] for p in pmids if p in records]
 
 
-async def gather(uniprot_ids):
-    """Return (protein records by id, PubMed records mapped to their proteins)."""
-    sem = asyncio.Semaphore(4)
-    async with httpx.AsyncClient(timeout=30, headers=HEADERS, follow_redirects=True) as client:
-        recs = await asyncio.gather(*(fetch_uniprot(client, a, sem) for a in uniprot_ids))
-        proteins = {r["uniprot_id"]: r for r in recs}
+def choose_papers(ranked, limit):
+    """PMIDs for the top-ranked GO terms, taken in turns (each term's best paper, then each term's
+    second best, ...) so the papers spread over many functions instead of piling up on one.
+    A term's papers are ordered by evidence strength, then by how many of its supporting proteins
+    the paper backs, then newest first. Returns (chosen PMIDs, {pmid: [support edges]})."""
+    queues, links = [], {}
+    for t in ranked:
+        by_pmid = {}
+        for e in t.get("papers", []):
+            by_pmid.setdefault(e["pmid"], []).append(e)
+            links.setdefault(e["pmid"], []).append({"go_id": t["go_id"], "name": t.get("name"),
+                                                    "uniprot_id": e["uniprot_id"], "evidence": e["evidence"]})
+        if len(queues) < TERMS_WITH_PAPERS:
+            queues.append(sorted(by_pmid, key=lambda p: (min(evidence_tier(e["evidence"]) for e in by_pmid[p]),
+                                                         -len(by_pmid[p]), -int(p))))
+    chosen = []
+    while len(chosen) < limit and any(queues):
+        for q in queues:
+            while q and q[0] in chosen:
+                q.pop(0)
+            if q and len(chosen) < limit:
+                chosen.append(q.pop(0))
+    return chosen, links
 
-        # Keep the literature focused: PMIDs cited by the most retrieved proteins first,
-        # then by retrieval rank, capped at MAX_PUBMED_RECORDS.
-        cited_by = {}
-        for acc in uniprot_ids:
-            for p in proteins[acc].get("pubmed_ids", []):
-                cited_by.setdefault(p, []).append(acc)
-        order = sorted(cited_by, key=lambda p: (-len(cited_by[p]), uniprot_ids.index(cited_by[p][0])))
-        chosen = order[: settings.max_pubmed_records]
-        articles = await fetch_pubmed(client, chosen)
+
+async def gather(uniprot_ids, ranked):
+    """Return (protein records by id, PubMed records with the GO terms each one supports)."""
+    sem = asyncio.Semaphore(4)
+    chosen, links = choose_papers(ranked, settings.max_pubmed_records)
+    async with httpx.AsyncClient(timeout=30, headers=HEADERS, follow_redirects=True) as client:
+        recs, articles = await asyncio.gather(
+            asyncio.gather(*(fetch_uniprot(client, a, sem) for a in uniprot_ids)), fetch_pubmed(client, chosen))
+    proteins = {r["uniprot_id"]: r for r in recs}
     for a in articles:
-        a["proteins"] = cited_by.get(a["pmid"], [])
+        a["supports"] = links.get(a["pmid"], [])
+        a["proteins"] = list(dict.fromkeys(s["uniprot_id"] for s in a["supports"]))
     return proteins, articles
 
 
 # ---------- knowledge-graph explorer ----------
+
+async def paper_records(pmids):
+    """PubMed title/journal/year (and abstract) for papers shown in the explorer, cached."""
+    async with httpx.AsyncClient(timeout=30, headers=HEADERS, follow_redirects=True) as client:
+        return {a["pmid"]: a for a in await fetch_pubmed(client, [str(p) for p in pmids])}
+
 
 async def protein_record(acc):
     """One protein's UniProt record (same cache as the annotation evidence)."""

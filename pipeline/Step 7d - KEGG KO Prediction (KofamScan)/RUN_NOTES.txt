@@ -1,0 +1,36 @@
+KofamScan run, 19-20 Oct 2026 (results: kofam_summary.txt; assignments: kofam_predicted.tsv)
+==========================================================================================================
+
+Where:     the laptop (WSL, 14 cores, 7.7 GB RAM), not the cluster: qsub was not allowed from the compute node
+           and that node had only 4 cores. hmmsearch with 1 core per search, 12 (later 6) searches at a time.
+Input:     make_input.py -> sequences.fasta (151,203 proteins without a KEGG KO + 10,000 validation proteins)
+Database:  KOfam profiles + ko_list (KEGG, Sept 2026): 26,587 KOs with a threshold, 64 chunks of ~415.
+Time:      about 7 hours of computing; it paused whenever the laptop slept and resumed when it woke.
+
+Memory:    the titin profile (K12567, 14,542 positions) needs over 5 GB when it meets titin-length sequences.
+           With 12 searches running this exhausted WSL's memory and the run was stopped once (37 chunks were
+           kept). Titin was moved from chunk_047 into chunk_064 and run alone at the end (4.5 min, no problem).
+           Anyone re-running this on a small machine should do the same; the next largest profile (9,545) was fine.
+
+Results:   63,213 of the 151,203 proteins got a KO (41.8%); 41,810 of them reach a KEGG pathway (overview maps
+           excluded), so proteins with pathway context go from 295,425 to 337,235 of 575,503.
+           Agreement with KEGG on the 10,000 validation proteins: 96.9% of assignments; by the KO's F-measure
+           99.4% (F >= 0.9), 92.9% (0.7-0.9), 59.1% (< 0.7). Optimistic: KOfam profiles are built from KEGG genes,
+           which include the validation proteins.
+
+Licence:   KOfam profiles, KO definitions and the predicted KOs are KEGG data (academic use, no redistribution):
+           kofam_predicted.tsv and validation_kegg_kos.tsv were put here (and on Drive) on 25 Oct 2026 on request:
+           academic use within the project only. The KOfam profiles stay on the PC.
+
+Loaded into the knowledge graph, 20 Oct 2026 (add_kofam_predictions.py, load_kofam_predictions.cypher; the
+scripts live in LLM/knowledge_graph_global, copies here)
+==========================================================================================================
+All 67,201 assignments for the 63,213 proteins are IN_ORTHOLOG links with source 'kofam', score, threshold,
+the profile's F-measure and low_confidence (F < 0.7: 5,337 links; 3,210 proteins have only low-confidence KOs).
+Predictions for the 9,672 validation proteins with a KEGG KO were left out (KEGG's link is kept). 798 KOs are
+new to the graph, with 929 KO -> pathway links; no new pathways. Proteins with a KO: 424,300 -> 487,513 of 575,503.
+kegg.sqlite rebuilt (28 MB; the old one is ~/peptide_models/kegg_before_kofam.sqlite) and Neo4j updated; both
+return the same results. The app counts predicted links towards support and marks them: "predicted", and
+"low confidence" (red) for F < 0.7, in the KEGG tab, the explorer and the prompt.
+Example of why the flag matters: the HBE profile (K13825, F 0.44) also matches beta globins, so 368 of them
+(e.g. P02048, a beta chain) are predicted as HBE; all are flagged low confidence.

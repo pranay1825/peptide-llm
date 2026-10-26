@@ -8,7 +8,7 @@ export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/peptide-rag"
 MODELS="${MODELS:-$HOME/peptide_models}"
 LLAMA="$MODELS/llama.cpp/llama-b11155"
 GGUF="${GGUF:-$MODELS/llm/Qwen3-4B-Q4_K_M.gguf}"
-NEO4J_DOCKER="${NEO4J_DOCKER:-../neo4j_docker}"
+NEO4J_DOCKER="${NEO4J_DOCKER:-../knowledge_graph_global/neo4j_docker}"
 
 [ -f .env ] || { cp .env.example .env; echo "Created .env from .env.example - review it."; }
 set -a; . ./.env; set +a

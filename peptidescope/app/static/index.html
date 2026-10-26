@@ -79,7 +79,7 @@
       <ol class="stages" id="stages">
         <li data-stage="matches"><b>Embed + FAISS</b><span>fine-tuned ESM-2 · cosine search</span></li>
         <li data-stage="go_terms"><b>Knowledge graph</b><span>GO terms ranked by support</span></li>
-        <li data-stage="evidence"><b>Literature</b><span>UniProt + PubMed</span></li>
+        <li data-stage="evidence"><b>Literature</b><span>papers per GO term</span></li>
         <li data-stage="llm"><b>LLM synthesis</b><span id="llm-name">evidence-only answer</span></li>
       </ol>
 
@@ -91,6 +91,10 @@
           <span id="run-meta" class="muted small"></span>
         </div>
         <div id="answer" class="md"><p class="muted">Paste a sequence and choose <b>Annotate</b>. The answer is written only from the retrieved evidence shown below it.</p></div>
+        <div id="continue" class="continue" hidden>
+          <span class="muted small">The answer reached the model's length limit and was cut off.</span>
+          <button id="continue-btn" class="ghost" type="button">Continue answer</button>
+        </div>
         <div id="chat" class="chat" hidden>
           <div id="chat-log"></div>
           <form id="chat-form" class="chat-form">
@@ -106,19 +110,33 @@
           <button role="tab" data-tab="go" aria-selected="true">GO candidates <span id="n-go" class="count"></span></button>
           <button role="tab" data-tab="proteins" aria-selected="false">Neighbours <span id="n-prot" class="count"></span></button>
           <button role="tab" data-tab="lit" aria-selected="false">Literature <span id="n-lit" class="count"></span></button>
+          <button role="tab" data-tab="kegg" aria-selected="false" id="tab-btn-kegg" hidden>KEGG pathways <span id="n-kegg" class="count"></span></button>
           <button role="tab" data-tab="graph" aria-selected="false">Evidence graph</button>
           <button role="tab" data-tab="prompt" aria-selected="false">Prompt</button>
         </div>
         <div class="tab" id="tab-go">
+          <div id="go-consensus" class="consensus" hidden></div>
           <p class="note">Support = how many retrieved neighbours carry the term in Swiss-Prot. It is a count, not a probability.
+            <span class="hier-note">"With more specific" also counts neighbours annotated with a more specific term below it in the GO hierarchy.</span>
             <span class="code exp">EXP</span> experimental · <span class="code cur">ISS</span> curated/phylogenetic · <span class="code iea">IEA</span> electronic</p>
-          <div class="scroll"><table id="go-table"><thead><tr><th>GO term</th><th>Aspect</th><th class="num">Support</th><th class="num">Max cos</th><th>Supporting proteins · evidence</th></tr></thead><tbody></tbody></table></div>
+          <div class="scroll"><table id="go-table"><thead><tr><th>GO term</th><th>Aspect</th><th class="num">Support</th><th class="num prop" title="Neighbours carrying the term or a more specific term below it (GO is_a / part_of)">With more specific</th><th class="num">Max cos</th><th>Supporting proteins · evidence</th></tr></thead><tbody></tbody></table></div>
         </div>
         <div class="tab" id="tab-proteins" hidden>
           <div class="scroll"><table id="prot-table"><thead><tr><th class="num">#</th><th>UniProt</th><th>Cosine</th><th>Protein</th><th>Organism</th></tr></thead><tbody></tbody></table></div>
         </div>
         <div class="tab" id="tab-lit" hidden><ol id="lit-list" class="lit"></ol></div>
-        <div class="tab" id="tab-graph" hidden><div id="graph"></div><p class="note">Query → retrieved neighbours → their top-supported GO terms. Click a node to open it.</p></div>
+        <div class="tab" id="tab-kegg" hidden>
+          <p class="note">KEGG pathways reached through the KEGG Orthology (KO) groups of the retrieved neighbours. Support = how many
+            neighbours are in the pathway; a count, not a probability. Pathway membership comes from orthology, so it is context
+            rather than direct evidence. Global overview maps (such as "Metabolic pathways") are left out.</p>
+          <p class="note" id="kegg-pred-note" hidden>Dashed chips: neighbours KEGG links to no KO, whose KO was <span class="link-tag predicted">predicted</span>
+            by KofamScan from the sequence; red: <span class="link-tag low">low confidence</span>, the KO's profile has an F-measure below 0.7
+            (about 59% of such predictions agreed with KEGG, against 99% for F ≥ 0.9). Predicted links count towards support like KEGG's.</p>
+          <div class="scroll"><table id="kegg-table"><thead><tr><th>Pathway</th><th>Class</th><th class="num">Support</th><th>Supporting proteins</th><th>Via KO</th></tr></thead><tbody></tbody></table></div>
+          <h3 class="small muted">KO groups</h3>
+          <div class="scroll"><table id="ko-table"><thead><tr><th>KO</th><th>Name</th><th class="num">Support</th><th>Supporting proteins</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="tab" id="tab-graph" hidden><div id="graph"></div><p class="note">Query → retrieved neighbours → their top-supported GO terms; dashed links join a GO term to a broader one among them (GO hierarchy). Double-click a node to open it.</p></div>
         <div class="tab" id="tab-prompt" hidden><pre id="prompt" class="prompt">Run an annotation to see the exact evidence sent to the model.</pre></div>
       </section>
     </main>
@@ -130,7 +148,7 @@
       <form id="kg-search" class="panel" role="search">
         <div class="field">
           <label for="kg-q">Search the knowledge graph</label>
-          <input id="kg-q" placeholder="UniProt accession, GO ID or GO term name" autocomplete="off" spellcheck="false">
+          <input id="kg-q" placeholder="UniProt accession, GO ID, GO term name, PMID, KO or pathway" autocomplete="off" spellcheck="false">
           <div class="examples" id="kg-examples"></div>
         </div>
         <ul id="kg-results" class="kg-results"></ul>
@@ -138,7 +156,9 @@
       <section class="panel small muted kg-about">
         <h2>About this graph</h2>
         <p>Every Swiss-Prot protein is linked to the GO terms it is annotated with (step 7 of the pipeline). Annotations use the same graph: a peptide's FAISS neighbours are looked up here and their GO terms counted.</p>
-        <p>It holds direct annotations only: parent terms are not added, and evidence codes are not stored.</p>
+        <p id="kg-about-direct">It holds direct annotations only: parent terms are not added. Papers are linked to the GO annotations they support.</p>
+        <p id="kg-about-hier" hidden>Annotations are direct, and the GO hierarchy (is_a and part_of links from go-basic.obo) connects every term to its parents up to the root, so broader terms can be counted too. Papers are linked to the GO annotations they support.</p>
+        <p id="kg-about-kegg" hidden>KEGG (on this machine only): proteins are linked to KEGG Orthology groups and, through them, to KEGG reference pathways. Proteins KEGG links to no KO have one predicted by KofamScan where its profiles match, marked as predicted (low confidence below F-measure 0.7).</p>
       </section>
     </aside>
     <main class="main" id="kg-main"></main>

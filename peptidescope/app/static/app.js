@@ -106,13 +106,16 @@ $("#history").addEventListener("click", async (e) => {
   resetView();
   const ev = r.evidence;
   $("#skip-exact").checked = !!ev.skipped?.requested;
-  banner(skippedNote(ev.skipped));
+  banner(runNotes(ev));
   renderMatches(ev.matches.map((m) => ({ ...m })));
   renderGo(ev.terms);
+  renderConsensus(ev.hierarchy);
   renderProteins(ev.matches);
   renderLit(ev.articles);
+  renderKegg(ev.kegg);
   ["matches", "go_terms", "evidence", "llm"].forEach((s) => setStage(s, "done"));
   $("#answer").innerHTML = md(r.answer);
+  state.answer = r.answer; $("#continue").hidden = !ev.truncated;
   $("#run-meta").textContent = `${new Date(r.created * 1000).toLocaleString()} · ${ev.finetuned ? "fine-tuned encoder" : "pretrained encoder"}`;
   renderChat(r.chat);
   $("#chat").hidden = false;
@@ -131,9 +134,11 @@ function banner(msg, isError) {
 function resetView() {
   document.querySelectorAll("#stages li").forEach((li) => (li.className = ""));
   banner("");
-  $("#answer").innerHTML = ""; $("#run-meta").textContent = "";
+  $("#answer").innerHTML = ""; $("#run-meta").textContent = ""; $("#continue").hidden = true;
   $("#go-table tbody").innerHTML = ""; $("#prot-table tbody").innerHTML = ""; $("#lit-list").innerHTML = "";
   $("#n-go").textContent = $("#n-prot").textContent = $("#n-lit").textContent = "";
+  renderKegg(null);
+  renderConsensus(null);
   $("#chat").hidden = true; $("#chat-log").innerHTML = "";
   $("#prompt").textContent = "";
   state.data = {}; state.note = "";
@@ -141,6 +146,9 @@ function resetView() {
 
 const uniprot = (id) => `<a class="acc" href="https://www.uniprot.org/uniprotkb/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
 const quickgo = (id) => `<a class="goid" href="https://www.ebi.ac.uk/QuickGO/term/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
+
+// Banner text for a run: the distant-neighbour warning (pipeline.closeness) and the skipped exact matches
+const runNotes = (d) => [d.closeness?.message, skippedNote(d.skipped)].filter(Boolean).join(" ");
 
 function skippedNote(s) {
   if (!s?.requested) return "";
@@ -155,9 +163,14 @@ const kgLink = (type, id) => `<a class="kg-link" href="#kg/${type}/${esc(id)}" t
 
 function renderMatches(matches) { state.data.matches = matches; $("#n-prot").textContent = matches.length; }
 
+// GO definition (go-basic.obo), two lines with the rest on hover; results saved before definitions have none
+const goDef = (t) => t.definition ? `<div class="go-def" title="${esc(t.definition)}">${esc(t.definition)}</div>` : "";
 function renderGo(terms) {
   state.data.terms = terms;
   const max = Math.max(1, ...terms.map((t) => t.support));
+  const hier = terms.some((t) => t.propagated_support != null);   // runs saved before the GO hierarchy have none
+  $("#go-table").classList.toggle("no-hier", !hier);
+  $("#tab-go .hier-note").hidden = !hier;
   $("#n-go").textContent = terms.length;
   $("#go-table tbody").innerHTML = terms.map((t) => {
     const ev = t.evidence || {};
@@ -165,13 +178,43 @@ function renderGo(terms) {
       const code = ev[p.uniprot_id];
       return `<span class="chip">${esc(p.uniprot_id)}${code ? ` <span class="code ${codeClass(code)}" title="${esc(code)}">${esc(code.split(":")[0])}</span>` : ""}</span>`;
     }).join("");
-    return `<tr><td>${quickgo(t.go_id)} ${kgLink("go", t.go_id)}<br><span>${esc(t.name || "")}</span></td>
+    const np = t.paper_count ?? (t.papers || []).length;
+    return `<tr><td>${quickgo(t.go_id)} ${kgLink("go", t.go_id)}<br><span>${esc(t.name || "")}</span>
+      ${np ? `<span class="muted small" title="Papers linked to this term for its supporting proteins in the knowledge graph"> · ${np} paper${np === 1 ? "" : "s"}</span>` : ""}
+      ${goDef(t)}</td>
       <td><span class="ns ${esc(t.namespace)}">${esc(t.namespace || "?")}</span></td>
       <td class="num"><div class="support"><span class="b" style="width:${(t.support / max) * 40}px"></span>${t.support}</div></td>
+      <td class="num prop">${t.propagated_support > t.support ? `<b title="${t.propagated_support - t.support} more neighbour(s) carry a more specific term below it">${t.propagated_support}</b>` : t.propagated_support ?? ""}</td>
       <td class="num">${t.max_faiss_similarity.toFixed(3)}</td>
       <td><div class="chips">${chips}</div></td></tr>`;
-  }).join("") || `<tr><td colspan="5" class="muted">No GO terms found for the retrieved neighbours.</td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted">No GO terms found for the retrieved neighbours.</td></tr>`;
   drawGraph();
+}
+
+// GO hierarchy: the most specific terms that a majority of the neighbours carry, directly or through a
+// more specific term, each with its path from the root. Hidden without the hierarchy layer.
+// root first; a term linked to the one before it by part_of (or replacing it) says so after its name
+const REL = { PART_OF: "part of ↑", REPLACED_BY: "replaced by ↑" };
+function lineage(path) {
+  return path.map((p, i) => (i ? `<span class="sep">›</span> ` : "")
+    + `<a href="#kg/go/${esc(p.go_id)}" title="${esc(p.go_id)}">${esc(p.name || p.go_id)}</a>`
+    + (REL[p.rel] ? ` <i class="rel">${REL[p.rel]}</i>` : "")).join(" ");
+}
+function renderConsensus(h) {
+  const el = $("#go-consensus");
+  el.hidden = !h;
+  if (!h) { el.innerHTML = ""; return; }
+  el.innerHTML = `<h3>Consensus through the GO hierarchy</h3>
+    <p class="note">The most specific GO terms carried by more than half of the ${h.neighbours} neighbours found in the knowledge graph
+      (at least ${h.threshold}), counting a neighbour annotated with a more specific term below them. Every term on the path above is implied.</p>` +
+    (h.terms.length ? `<ul>${h.terms.map((t) => `<li>
+        <div><span class="ns ${esc(t.namespace)}">${esc(t.namespace || "?")}</span> ${quickgo(t.go_id)} ${kgLink("go", t.go_id)}
+          <b>${esc(t.name || "")}</b>
+          <span class="count" title="${t.direct_support} of them annotated with this term itself">${t.support}/${h.neighbours} neighbours</span></div>
+        ${goDef(t)}
+        <div class="lineage">${lineage(t.lineage.slice(0, -1))}</div></li>`).join("")}</ul>`
+      : `<p class="muted small">No GO term is carried by a majority of the neighbours, even counting more specific terms.</p>`)
+    + (h.total > h.terms.length ? `<p class="note">${h.total - h.terms.length} more consensus terms (up to 6 per aspect are shown, most supported first).</p>` : "");
 }
 
 function renderProteins(prots) {
@@ -185,12 +228,68 @@ function renderProteins(prots) {
     <td><i>${esc(p.organism || "")}</i></td></tr>`).join("");
 }
 
+// Each paper is linked in the knowledge graph to the GO annotations it supports; older saved
+// results (before the literature was in the graph) only list the proteins citing it.
+function litSupports(a) {
+  if (!a.supports?.length) return `cited by ${(a.proteins || []).map(esc).join(", ")}`;
+  const byTerm = {};
+  a.supports.forEach((s) => (byTerm[s.go_id] ||= { ...s, prots: [] }).prots.push(`${s.uniprot_id}${s.evidence ? ` ${s.evidence}` : ""}`));
+  const terms = Object.values(byTerm);
+  return `supports ${terms.slice(0, 3).map((t) => `${quickgo(t.go_id)} ${esc(t.name || "")} <span class="muted">(${t.prots.map(esc).join(", ")})</span>`).join("; ")}` +
+    (terms.length > 3 ? ` and ${terms.length - 3} more terms` : "");
+}
+
 function renderLit(articles) {
   $("#n-lit").textContent = articles.length;
   $("#lit-list").innerHTML = articles.map((a) => `<li>
     <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(a.pmid)}/" target="_blank" rel="noopener">${esc(a.title || "PMID " + a.pmid)}</a>
-    <div class="meta">${esc(a.journal || "")} ${esc(a.year || "")} · PMID ${esc(a.pmid)}${a.doi ? ` · doi:${esc(a.doi)}` : ""} · cited by ${(a.proteins || []).map(esc).join(", ")}</div></li>`).join("")
-    || `<li class="muted">No linked PubMed records for these neighbours.</li>`;
+    <div class="meta">${esc(a.journal || "")} ${esc(a.year || "")} · PMID ${esc(a.pmid)}${a.doi ? ` · doi:${esc(a.doi)}` : ""}
+      ${a.supports?.length ? kgLink("paper", a.pmid) : ""}</div>
+    <div class="meta">${litSupports(a)}</div></li>`).join("")
+    || `<li class="muted">No papers are linked to the top GO terms in the knowledge graph (their annotations cite no PubMed paper).</li>`;
+}
+
+// KEGG (local-only layer): pathways and KO groups of the neighbours, ranked by support. The tab is
+// hidden when the graph has no KEGG layer, or for results saved before it was added.
+const keggMap = (id) => `<a class="kegg-id" href="https://www.kegg.jp/pathway/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
+const keggKo = (id) => `<a class="kegg-id" href="https://www.kegg.jp/entry/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
+// KO links KofamScan predicted for proteins KEGG links to no KO: "predicted", or "low" when the KO's profile
+// has an F-measure below 0.7. Results saved before the predictions were added carry no link field.
+const LINK_TITLE = {
+  predicted: "KO predicted by KofamScan (sequence match to KEGG's KO profile), not a KEGG link",
+  low: "Low confidence: KO predicted by KofamScan from a profile with F-measure < 0.7 (about 59% of such predictions agreed with KEGG in validation)",
+};
+const linkBadge = (l, text) => (l === "predicted" || l === "low")
+  ? `<span class="link-tag ${l}" title="${esc(LINK_TITLE[l])}">${esc(text || (l === "low" ? "low confidence" : "predicted"))}</span>` : "";
+function predictedTags(e) {      // a ranked KO or pathway: how much of its support rests on predictions
+  if (!e.predicted) return "";
+  const of = (n) => (n === e.support ? "" : ` ${n}/${e.support}`);
+  const f = e.f_measure != null ? `, F ${e.f_measure.toFixed(2)}` : "";
+  if (e.low_confidence === e.predicted) return linkBadge("low", `low confidence${of(e.low_confidence)}${f}`);
+  return linkBadge("predicted", `predicted${of(e.predicted)}${f}`) + (e.low_confidence ? " " + linkBadge("low", `low confidence${of(e.low_confidence)}`) : "");
+}
+function renderKegg(kegg) {
+  const btn = $("#tab-btn-kegg");
+  btn.hidden = !kegg;
+  if (!kegg && btn.getAttribute("aria-selected") === "true") document.querySelector('.tabs button[data-tab="go"]').click();
+  $("#n-kegg").textContent = kegg ? kegg.pathways.length : "";
+  $("#kegg-pred-note").hidden = !kegg || ![...kegg.kos, ...kegg.pathways].some((e) => e.predicted);
+  if (!kegg) { $("#kegg-table tbody").innerHTML = $("#ko-table tbody").innerHTML = ""; return; }
+  const chip = (p) => (p.link === "predicted" || p.link === "low")
+    ? `<span class="chip link-${p.link}" title="${esc(LINK_TITLE[p.link])}">${esc(p.uniprot_id)}</span>` : `<span class="chip">${esc(p.uniprot_id)}</span>`;
+  const chips = (sp) => `<div class="chips">${sp.map(chip).join("")}</div>`;
+  const max = Math.max(1, ...kegg.pathways.map((m) => m.support), ...kegg.kos.map((k) => k.support));
+  const bar = (n) => `<div class="support"><span class="b" style="width:${(n / max) * 40}px"></span>${n}</div>`;
+  const koLink = (k) => `<a class="kegg-id" href="#kg/ko/${esc(k)}" title="Open in the knowledge-graph explorer">${esc(k)}</a>`;
+  $("#kegg-table tbody").innerHTML = kegg.pathways.map((m) => `<tr>
+      <td>${keggMap(m.map_id)} ${kgLink("pathway", m.map_id)}<br>${esc(m.name || "")} ${predictedTags(m)}</td>
+      <td class="small">${esc(m.category || "")}<br><span class="muted">${esc(m.subcategory || "")}</span></td>
+      <td class="num">${bar(m.support)}</td><td>${chips(m.supporting_proteins)}</td>
+      <td class="small">${m.kos.slice(0, 4).map(koLink).join(", ")}${m.kos.length > 4 ? ` +${m.kos.length - 4}` : ""}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">The neighbours' KO groups are in no KEGG pathway (or the neighbours have no KO).</td></tr>`;
+  $("#ko-table tbody").innerHTML = kegg.kos.map((k) => `<tr><td>${keggKo(k.ko)} ${kgLink("ko", k.ko)}</td><td>${esc(k.name || "")} ${predictedTags(k)}</td>
+      <td class="num">${bar(k.support)}</td><td>${chips(k.supporting_proteins)}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">No retrieved neighbour has a KEGG Orthology group.</td></tr>`;
 }
 
 let network;
@@ -205,9 +304,13 @@ function drawGraph() {
     nodes.push({ id: m.uniprot_id, label: m.uniprot_id, shape: "dot", size: 8 + 14 * m.similarity, color: css("--muted"), font: { color: ink, size: 11 }, title: `cosine ${m.similarity}` });
     edges.push({ from: "query", to: m.uniprot_id, width: 1 + 4 * Math.max(0, m.similarity - 0.5), color: { color: css("--accent"), opacity: 0.6 } });
   });
-  terms.slice(0, 15).forEach((t) => {
+  const shown = terms.slice(0, 15), ids = new Set(shown.map((t) => t.go_id));
+  shown.forEach((t) => {
     nodes.push({ id: t.go_id, label: (t.name || t.go_id).slice(0, 28), shape: "box", color: { background: css("--" + (t.namespace || "cc").toLowerCase()), border: "transparent" }, font: { color: "#fff", size: 11 }, title: `${t.go_id} · support ${t.support}` });
     t.supporting_proteins.forEach((p) => edges.push({ from: p.uniprot_id, to: t.go_id, color: { color: line }, arrows: "to" }));
+    // GO hierarchy: the term is a (part of a) broader term that is also shown
+    (t.broader || []).filter((b) => ids.has(b)).forEach((b) => edges.push({ from: t.go_id, to: b, dashes: true, width: 2, arrows: "to",
+      color: { color: ink, opacity: 0.7 }, title: "more specific → broader (GO hierarchy)" }));
   });
   if (network) network.destroy();
   network = new vis.Network($("#graph"), { nodes, edges }, { physics: { solver: "forceAtlas2Based", stabilization: { iterations: 200 } }, interaction: { hover: true } });
@@ -248,10 +351,10 @@ $("#query-form").addEventListener("submit", async (e) => {
         state.resultId = d.id;
         $("#run-meta").textContent = `${d.length} aa · ${d.finetuned ? "fine-tuned encoder" : "pretrained encoder (stand-in index)"}`;
       } else if (ev === "matches") {
-        state.note = skippedNote(d.skipped); banner(state.note);
+        state.note = runNotes(d); banner(state.note);
         renderMatches(d.matches); setStage("matches", "done"); setStage("go_terms", "active");
       } else if (ev === "go_terms") {
-        renderGo(d.terms); setStage("go_terms", "done"); setStage("evidence", "active");
+        renderGo(d.terms); renderConsensus(d.hierarchy); renderKegg(d.kegg); setStage("go_terms", "done"); setStage("evidence", "active");
         if (d.missing.length) banner([state.note, `${d.missing.length} retrieved protein(s) are not in the knowledge graph: ${d.missing.join(", ")}`].filter(Boolean).join(" "));
       } else if (ev === "evidence") {
         renderGo(d.terms); renderProteins(d.proteins); renderLit(d.articles);
@@ -261,6 +364,7 @@ $("#query-form").addEventListener("submit", async (e) => {
         answer += d.text; ansEl.innerHTML = md(answer); ansEl.lastElementChild?.classList.add("cursor");
       } else if (ev === "done") {
         setStage("llm", "done"); ansEl.innerHTML = md(answer);
+        state.answer = answer; $("#continue").hidden = !d.truncated;
         $("#run-meta").textContent += ` · ${d.seconds}s`;
         $("#chat").hidden = false;
       } else if (ev === "error") {
@@ -294,6 +398,30 @@ $("#chat-form").addEventListener("submit", async (e) => {
     });
   } catch (err) { banner(err.message, true); }
   out.classList.remove("cursor"); state.busy = false;
+});
+
+// Resume an answer cut off by the length limit: the server trims it back to its last complete line
+// ("resume"), then streams the rest, which is appended
+$("#continue-btn").addEventListener("click", async () => {
+  if (!state.resultId || state.busy) return;
+  state.busy = true; $("#continue-btn").disabled = true; $("#continue-btn").textContent = "Continuing…";
+  const ansEl = $("#answer");
+  const before = state.answer || "";
+  let answer = before, added = false, truncated = true;
+  try {
+    await stream(`/api/results/${state.resultId}/continue`, {}, (ev, d) => {
+      if (ev === "resume") answer = d.answer;
+      else if (ev === "token") {
+        answer += d.text; added = true;
+        ansEl.innerHTML = md(answer); ansEl.lastElementChild?.classList.add("cursor");
+      } else if (ev === "done") truncated = d.truncated;
+      else if (ev === "error") banner(d.message, true);
+    });
+  } catch (err) { banner(err.message, true); }
+  if (!added) answer = before;         // nothing came back: the saved answer is unchanged
+  state.answer = answer; ansEl.innerHTML = md(answer);
+  $("#continue").hidden = added && !truncated;
+  state.busy = false; $("#continue-btn").disabled = false; $("#continue-btn").textContent = "Continue answer";
 });
 
 boot();
