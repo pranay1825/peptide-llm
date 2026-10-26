@@ -24,10 +24,9 @@ LIMIT = 10 * 1024 * 1024
 TEXT = (".tsv", ".json", ".obo")
 SKIP_DIRS = ("Environment (HPC offline install)", "duplicates", "_duplicates")
 
-# repo path -> source file on this PC (besides the pipeline folder)
+# repo path -> source file on this PC (besides the pipeline folder, which now holds go-basic.obo in Step 7c)
 EXTRA = {
     "peptidescope/data/kg.sqlite": Path.home() / "peptide_models/kg.sqlite",
-    "pipeline/go-basic.obo": LLM / "knowledge_graph_global/go-basic.obo",
 }
 
 

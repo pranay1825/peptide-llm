@@ -48,10 +48,11 @@ BASE_MODEL = ROOT / "Base model/esm2_t12_35M_UR50D"
 VOCAB = ROOT / "Step 2 - GO Vocabulary and Labels/go_vocab.json"
 VAL = ROOT / "Step 2 - GO Vocabulary and Labels/val_data.json"
 TSV = ROOT / "Step 1 - Data Download/swissprot_full.tsv"
-# go-basic.obo: $GO_OBO, else next to the step folders (GitHub release layout), else the PC layout
+# go-basic.obo: $GO_OBO, else the Step 7c copy (PC and GitHub release layout), else older layouts
+GO_7C = ROOT / "Step 7c - GO Hierarchy in the Knowledge Graph/go-basic.obo"
 OBO = Path(os.environ.get("GO_OBO") or next(
-    (p for p in (ROOT / "go-basic.obo", ROOT.parent.parent / "knowledge_graph_global/go-basic.obo") if p.exists()),
-    ROOT / "go-basic.obo"))
+    (p for p in (GO_7C, ROOT / "go-basic.obo", ROOT.parent.parent / "knowledge_graph_global/go-basic.obo") if p.exists()),
+    GO_7C))
 DIAMOND = os.environ.get("DIAMOND", str(Path.home() / ".local/bin/diamond"))
 
 K = 10

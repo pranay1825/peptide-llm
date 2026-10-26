@@ -25,3 +25,5 @@ peptidescope/data/
 __pycache__/
 *.pyc
 .venv/
+# UniProt -> KEGG gene cross-references (UniProt data, CC BY 4.0), small enough for git
+!pipeline/Step 7b - KEGG in the Knowledge Graph/swissprot_kegg.tsv.gz

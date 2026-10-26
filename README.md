@@ -2,7 +2,7 @@
 
 Predicts what a peptide or protein does and shows the evidence for every claim. A fine-tuned ESM-2 encoder finds the most similar Swiss-Prot proteins; a Protein → GO knowledge graph ranks their Gene Ontology terms; UniProt records and PubMed abstracts supply the literature; an LLM writes an annotation that may only use that evidence.
 
-This repo holds the whole workflow: the nine pipeline steps, two evaluations, and **PeptideScope**, the web app that runs the query-time half of the pipeline. Large files (models, embeddings, index, datasets; 5.6 GB) are assets of the [v1.0 release](../../releases/tag/v1.0) and are fetched with `download_data.sh`.
+This repo holds the whole workflow: the nine pipeline steps, the four layers later added to the step 7 knowledge graph (7a literature, 7b KEGG, 7c GO hierarchy, 7d KofamScan-predicted KEGG KOs), two evaluations, and **PeptideScope**, the web app that runs the query-time half of the pipeline. Large files (models, embeddings, index, datasets; 5.6 GB) are assets of the [v1.0 release](../../releases/tag/v1.0) and are fetched with `download_data.sh`.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
   end
   subgraph COLAB["Google Colab · per query"]
     S6["6 · Literature<br/>UniProt + PubMed"]
-    S7["7 · Global knowledge graph<br/>3.37M Protein→GO edges"] --> S8["8 · Rank GO terms<br/>of the neighbours"]
+    S7["7 · Global knowledge graph<br/>3.37M Protein→GO edges<br/>+ 7a–7d: papers, GO hierarchy, KEGG"] --> S8["8 · Rank GO terms<br/>of the neighbours"]
     S8 --> S9["9 · LLM synthesis<br/>six-part annotation"]
     S6 --> S9
   end
@@ -42,7 +42,7 @@ On the 229 peptides with no detectable homolog, where DIAMOND finds nothing, fin
 
 | Path | Contents |
 |---|---|
-| [`pipeline/`](pipeline/) | Steps 1–9 and both evaluations, one folder per step, as they ran ([details](pipeline/README.md)) |
+| [`pipeline/`](pipeline/) | Steps 1–9, the graph layers 7a–7d and both evaluations, one folder per step, as they ran ([details](pipeline/README.md)) |
 | [`peptidescope/`](peptidescope/) | The web app: FastAPI + streaming UI, sign-in, local or hosted LLM, Hugging Face deployment ([README](peptidescope/README.md)) |
 | [`docs/`](docs/) | Pipeline documentation (PDF, Word) and the architecture figure |
 | `release_manifest.tsv` | Every large file: release asset name, where it goes, size, SHA-256 |
@@ -65,4 +65,5 @@ Then see [`peptidescope/README.md`](peptidescope/README.md) to run the app (poin
 
 - `Environment (HPC offline install)`: the cluster's offline wheels (1.9 GB, public PyPI/PyTorch downloads) and its Linux venv. `staged_wheels.txt` lists what was installed.
 - Secrets and personal data: `.env`, Hugging Face `space.env`, account files, the app's saved runs and literature cache.
+- KEGG data: the KO and pathway files, the KOfam profiles and the KofamScan predictions. KEGG's licence does not allow redistribution; `add_kegg.py` and the Step 7d job rebuild them, and the app runs without them (no KEGG tab).
 - Byte-identical duplicate scripts.
