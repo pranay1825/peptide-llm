@@ -202,11 +202,11 @@ The **Literature** tab, after Prompt, searches the published literature directly
 |---|---|
 | PubMed | NCBI E-utilities, best-match order; titles, authors and abstracts from the same cached efetch as the evidence |
 | bioRxiv and medRxiv | Europe PMC, titles and abstracts of the two servers' preprints (their own API has no keyword search); OpenAlex, filtered to the two servers, when Europe PMC is unavailable |
-| Semantic Scholar | Graph API keyword search. It limits requests without a key: set `S2_API_KEY` (free) for reliable results; without one the tab says when it is busy and shows the other sources |
+| Semantic Scholar | Graph API keyword search (`/graph/v1/paper/search`). It limits requests without a key: set `S2_API_KEY` (free) for reliable results; without one the tab says when it is busy and shows the other sources |
 | OpenAlex | Works in its Life Sciences and Health Sciences domains: journals outside PubMed, conference papers, arXiv |
 
 - **Default query:** what the sequence is, from the protein names its five closest neighbours share (`Insulin`, `"Magainin"`), with gene symbols only when no name is usable (short symbols are ambiguous elsewhere: `INS` also means inertial navigation), plus the question's own keywords. The default question and words about the answer itself ("give a bigger answer") add none. The query can be edited and run again.
-- **Results:** up to `SEARCH_PER_SOURCE` (15) per source, merged into one list: the same DOI, PMID or title is one paper, tagged with every source that has it, in relevance order (each source's first hit, then each one's second). Filter by source, sort by relevance, year or citations, open abstracts, and follow the link to the full search on each site. A search takes about 5 s and is cached for `SEARCH_CACHE_HOURS` (24).
+- **Results:** up to `SEARCH_PER_SOURCE` (15) per source, merged into one list: the same DOI, PMID or title is one paper, tagged with every source that has it, in relevance order (each source's first hit, then each one's second). Filter by source, sort by relevance, year or citations, open abstracts, and follow the link to the full search on each site. A search takes about 5 s and is cached for `SEARCH_CACHE_HOURS` (24). Rate limits and server errors (429, 5xx) are retried with exponential backoff: about 1, 2 and 4 s plus random jitter, or the server's Retry-After, at most 4 tries.
 - The annotation does not use these papers; the LLM sees only the knowledge-graph evidence.
 
 ## Skip exact matches

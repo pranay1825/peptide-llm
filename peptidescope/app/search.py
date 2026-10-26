@@ -10,6 +10,7 @@ SEARCH_CACHE_HOURS.
 
 import asyncio
 import logging
+import random
 import re
 from collections import Counter
 from urllib.parse import quote
@@ -109,6 +110,21 @@ def plain(query):
 
 # ---------- the sources: each returns (total hits, items) ----------
 
+RETRY_ON = {429, 500, 502, 503, 504}
+
+
+async def get_with_backoff(client, url, attempts=4, **kw):
+    """GET with exponential backoff on rate limits and server errors: waits about 1, 2, then 4 s (plus random
+    jitter), or the server's Retry-After when it asks for 10 s or less; returns the last response."""
+    for attempt in range(attempts):
+        r = await client.get(url, **kw)
+        if r.status_code not in RETRY_ON or attempt == attempts - 1:
+            return r
+        retry_after = r.headers.get("retry-after", "")
+        wait = float(retry_after) if retry_after.isdigit() and int(retry_after) <= 10 else 2 ** attempt
+        await asyncio.sleep(wait + random.uniform(0, 0.5))
+    return r
+
 def _strip_tags(s):
     return re.sub(r"<[^>]+>", "", s or "").strip()
 
@@ -140,11 +156,8 @@ async def search_pubmed(client, q, n):
 async def search_preprints(client, q, n):
     # title and abstract only: Europe PMC also searches preprint full text, where names turn up in passing
     query = f'TITLE_ABS:({q}) AND (PUBLISHER:"bioRxiv" OR PUBLISHER:"medRxiv")'
-    for attempt in range(2):                     # Europe PMC answers 503 now and then
-        r = await client.get(EPMC_URL, params={"query": query, "format": "json", "pageSize": n, "resultType": "core"})
-        if r.status_code != 503:
-            break
-        await asyncio.sleep(1.5)
+    # Europe PMC answers 503 now and then
+    r = await get_with_backoff(client, EPMC_URL, params={"query": query, "format": "json", "pageSize": n, "resultType": "core"})
     if r.status_code != 200:
         log.warning("Europe PMC preprint search: HTTP %s; using OpenAlex", r.status_code)
         return await search_openalex(client, q, n, servers=PREPRINT_SERVERS)
@@ -165,11 +178,7 @@ async def search_s2(client, q, n):
     headers = {"x-api-key": settings.s2_api_key} if settings.s2_api_key else {}
     params = {"query": plain(q), "limit": n,
               "fields": "title,year,venue,journal,externalIds,citationCount,authors,abstract,url,publicationTypes"}
-    for attempt in range(2):
-        r = await client.get(S2_URL, params=params, headers=headers)
-        if r.status_code != 429:
-            break
-        await asyncio.sleep(2)
+    r = await get_with_backoff(client, S2_URL, params=params, headers=headers)
     if r.status_code == 429:
         raise SourceError("Semantic Scholar is limiting requests" + (
             "." if settings.s2_api_key else "; a free API key (S2_API_KEY in .env) gives reliable access."))
