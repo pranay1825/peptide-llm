@@ -104,6 +104,7 @@ $("#history").addEventListener("click", async (e) => {
   state.resultId = r.id;
   $("#seq").value = r.sequence; $("#question").value = r.question;
   resetView();
+  renderQuery(r.sequence);
   const ev = r.evidence;
   $("#skip-exact").checked = !!ev.skipped?.requested;
   banner(runNotes(ev));
@@ -135,6 +136,7 @@ function resetView() {
   document.querySelectorAll("#stages li").forEach((li) => (li.className = ""));
   banner("");
   $("#answer").innerHTML = ""; $("#run-meta").textContent = ""; $("#continue").hidden = true;
+  renderQuery("");
   $("#go-table tbody").innerHTML = ""; $("#prot-table tbody").innerHTML = ""; $("#lit-list").innerHTML = "";
   $("#n-go").textContent = $("#n-prot").textContent = $("#n-lit").textContent = "";
   renderKegg(null);
@@ -157,6 +159,46 @@ function skippedNote(s) {
   if (!n) return "Skip exact matches: no Swiss-Prot entry has this exact sequence, so nothing was skipped.";
   const shown = s.ids.slice(0, 8).join(", ") + (n > 8 ? ` and ${n - 8} more` : "");
   return `Skipped ${n} Swiss-Prot ${n === 1 ? "entry" : "entries"} with this exact sequence: ${shown}.`;
+}
+
+// The query as residues coloured by chemistry (Clustal X classes): lettered blocks of ten up to
+// SHOW_LETTERS residues, a barcode with position ticks beyond that.
+const RES = { A: "hyd", V: "hyd", L: "hyd", I: "hyd", M: "hyd", F: "hyd", W: "hyd", K: "pos", R: "pos", D: "neg", E: "neg",
+  S: "pol", T: "pol", N: "pol", Q: "pol", G: "gly", P: "pro", H: "aro", Y: "aro", C: "cys" };
+const RES_NAME = { hyd: "hydrophobic", pos: "positive", neg: "negative", pol: "polar", gly: "glycine", pro: "proline",
+  aro: "aromatic (H, Y)", cys: "cysteine", unk: "other" };
+const SHOW_LETTERS = 160;
+function renderQuery(seq) {
+  const el = $("#residues");
+  if (!seq) {
+    el.innerHTML = `<p class="muted small residues-empty">Paste a sequence and choose Annotate. Its residues appear here, coloured by chemistry.</p>`;
+    return;
+  }
+  const cls = [...seq].map((c) => RES[c] || "unk");
+  const n = {}; cls.forEach((c) => (n[c] = (n[c] || 0) + 1));
+  const charge = (n.pos || 0) - (n.neg || 0);
+  let body;
+  if (seq.length <= SHOW_LETTERS) {
+    const blocks = [];
+    for (let i = 0; i < seq.length; i += 10) {
+      blocks.push(`<span class="blk" data-pos="${Math.min(i + 10, seq.length)}">` +
+        [...seq.slice(i, i + 10)].map((c, j) => `<i class="r ${cls[i + j]}">${esc(c)}</i>`).join("") + "</span>");
+    }
+    body = `<div class="blocks" aria-label="${esc(seq)}">${blocks.join("")}</div>`;
+  } else {
+    const step = [100, 250, 500, 1000, 2500].find((s) => seq.length / s <= 10) || 5000;
+    const ticks = [];
+    for (let p = step; p < seq.length; p += step) ticks.push(`<span style="left:${(p / seq.length) * 100}%">${p}</span>`);
+    body = `<div class="barcode" role="img" aria-label="${seq.length} residues coloured by chemistry">${cls.map((c) => `<i class="${c}"></i>`).join("")}</div>
+      <div class="ticks" aria-hidden="true">${ticks.join("")}</div>`;
+  }
+  const legend = Object.keys(RES_NAME).filter((k) => n[k])
+    .map((k) => `<li class="${k}"><i></i>${RES_NAME[k]} ${n[k]}</li>`).join("");
+  el.innerHTML = body +
+    `<p class="residue-facts"><span><b>${seq.length.toLocaleString()}</b>residues</span>
+       <span title="Lys + Arg − Asp − Glu; ignores His and the termini">net charge ${charge > 0 ? "+" : ""}${charge}</span>
+       <span>${Math.round((100 * (n.hyd || 0)) / seq.length)}% hydrophobic</span></p>
+     <ul class="residue-legend">${legend}</ul>`;
 }
 
 const kgLink = (type, id) => `<a class="kg-link" href="#kg/${type}/${esc(id)}" title="Open in the knowledge-graph explorer">graph</a>`;
@@ -348,7 +390,7 @@ $("#query-form").addEventListener("submit", async (e) => {
     await stream("/api/annotate", { sequence: $("#seq").value, question: $("#question").value, top_k: +$("#topk").value,
                                    skip_exact: $("#skip-exact").checked }, (ev, d) => {
       if (ev === "start") {
-        state.resultId = d.id;
+        state.resultId = d.id; renderQuery(d.sequence);
         $("#run-meta").textContent = `${d.length} aa · ${d.finetuned ? "fine-tuned encoder" : "pretrained encoder (stand-in index)"}`;
       } else if (ev === "matches") {
         state.note = runNotes(d); banner(state.note);
@@ -424,4 +466,20 @@ $("#continue-btn").addEventListener("click", async () => {
   state.busy = false; $("#continue-btn").disabled = false; $("#continue-btn").textContent = "Continue answer";
 });
 
+// Theme: light (white) by default; Dark mode is remembered per browser. Graphs read the colours when drawn,
+// so the open one is redrawn.
+function showTheme() {
+  $("#theme-toggle").textContent = document.documentElement.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+}
+$("#theme-toggle").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch { /* private window: this page only */ }
+  showTheme();
+  drawGraph();
+  if (location.hash.startsWith("#kg") && typeof route === "function") route();
+});
+showTheme();
+
+renderQuery("");
 boot();
