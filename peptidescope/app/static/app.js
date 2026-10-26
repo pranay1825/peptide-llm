@@ -144,6 +144,7 @@ function resetView() {
   $("#chat").hidden = true; $("#chat-log").innerHTML = "";
   $("#prompt").textContent = "";
   state.data = {}; state.note = "";
+  renderSummary();
 }
 
 const uniprot = (id) => `<a class="acc" href="https://www.uniprot.org/uniprotkb/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
@@ -161,45 +162,138 @@ function skippedNote(s) {
   return `Skipped ${n} Swiss-Prot ${n === 1 ? "entry" : "entries"} with this exact sequence: ${shown}.`;
 }
 
-// The query as residues coloured by chemistry (Clustal X classes): lettered blocks of ten up to
-// SHOW_LETTERS residues, a barcode with position ticks beyond that.
+// The query as residues, coloured by chemistry (Clustal X classes), charge, or hydropathy (Kyte-Doolittle):
+// lettered blocks of ten up to SHOW_LETTERS residues, a barcode with position ticks beyond that. Hover a residue
+// for its name and position; click a legend entry to pick out that class. The colouring is remembered per browser.
 const RES = { A: "hyd", V: "hyd", L: "hyd", I: "hyd", M: "hyd", F: "hyd", W: "hyd", K: "pos", R: "pos", D: "neg", E: "neg",
   S: "pol", T: "pol", N: "pol", Q: "pol", G: "gly", P: "pro", H: "aro", Y: "aro", C: "cys" };
 const RES_NAME = { hyd: "hydrophobic", pos: "positive", neg: "negative", pol: "polar", gly: "glycine", pro: "proline",
   aro: "aromatic (H, Y)", cys: "cysteine", unk: "other" };
+const CHARGE_NAME = { pos: "positive (K, R)", neg: "negative (D, E)", neu: "uncharged" };
+const AA = { A: "alanine", R: "arginine", N: "asparagine", D: "aspartate", C: "cysteine", Q: "glutamine", E: "glutamate",
+  G: "glycine", H: "histidine", I: "isoleucine", L: "leucine", K: "lysine", M: "methionine", F: "phenylalanine",
+  P: "proline", S: "serine", T: "threonine", W: "tryptophan", Y: "tyrosine", V: "valine" };
+const KD = { I: 4.5, V: 4.2, L: 3.8, F: 2.8, C: 2.5, M: 1.9, A: 1.8, G: -0.4, T: -0.7, S: -0.8, W: -0.9, Y: -1.3,
+  P: -1.6, H: -3.2, E: -3.5, Q: -3.5, D: -3.5, N: -3.5, K: -3.9, R: -4.5 };
+const SCHEMES = { chem: "Chemistry", charge: "Charge", hydro: "Hydropathy" };
 const SHOW_LETTERS = 160;
-function renderQuery(seq) {
+let resScheme = "chem";
+try { if (SCHEMES[localStorage.getItem("residues")]) resScheme = localStorage.getItem("residues"); } catch { /* default */ }
+
+function resClass(c) {
+  if (resScheme === "charge") return c === "K" || c === "R" ? "pos" : c === "D" || c === "E" ? "neg" : "neu";
+  if (resScheme === "hydro") return "kd";
+  return RES[c] || "unk";
+}
+// hydropathy colour: blue (hydrophilic) through grey to orange (hydrophobic), from theme tokens
+const kdColour = (c) => KD[c] == null ? "var(--r-unk)"
+  : `color-mix(in oklab, var(${KD[c] < 0 ? "--kd-lo" : "--kd-hi"}) ${Math.round((Math.abs(KD[c]) / 4.5) * 100)}%, var(--kd-mid))`;
+function residue(c, i, letter) {
+  const k = resClass(c);
+  const style = k === "kd" ? ` style="--c:${kdColour(c)}"` : "";
+  const title = `${c}${i + 1} ${AA[c] || "unknown residue"}${RES[c] ? `, ${RES_NAME[RES[c]]}` : ""}${KD[c] != null ? `, hydropathy ${KD[c]}` : ""}`;
+  return letter ? `<i class="r ${k}"${style} title="${title}">${esc(c)}</i>` : `<i class="${k}"${style} title="${title}"></i>`;
+}
+
+function renderQuery(seq, fresh = true) {
   const el = $("#residues");
+  state.seq = seq;
+  el.dataset.scheme = resScheme;
+  delete el.dataset.focus;
   if (!seq) {
     el.innerHTML = `<p class="muted small residues-empty">Paste a sequence and choose Annotate. Its residues appear here, coloured by chemistry.</p>`;
     return;
   }
-  const cls = [...seq].map((c) => RES[c] || "unk");
-  const n = {}; cls.forEach((c) => (n[c] = (n[c] || 0) + 1));
-  const charge = (n.pos || 0) - (n.neg || 0);
+  const chem = {}; [...seq].forEach((c) => { const k = RES[c] || "unk"; chem[k] = (chem[k] || 0) + 1; });
+  const n = {}; [...seq].forEach((c) => { const k = resClass(c); n[k] = (n[k] || 0) + 1; });
+  const charge = (chem.pos || 0) - (chem.neg || 0);
+  const kd = [...seq].filter((c) => KD[c] != null);
+  const gravy = kd.length ? kd.reduce((s, c) => s + KD[c], 0) / kd.length : 0;
   let body;
   if (seq.length <= SHOW_LETTERS) {
     const blocks = [];
     for (let i = 0; i < seq.length; i += 10) {
-      blocks.push(`<span class="blk" data-pos="${Math.min(i + 10, seq.length)}">` +
-        [...seq.slice(i, i + 10)].map((c, j) => `<i class="r ${cls[i + j]}">${esc(c)}</i>`).join("") + "</span>");
+      blocks.push(`<span class="blk" style="--i:${i / 10}" data-pos="${Math.min(i + 10, seq.length)}">` +
+        [...seq.slice(i, i + 10)].map((c, j) => residue(c, i + j, true)).join("") + "</span>");
     }
     body = `<div class="blocks" aria-label="${esc(seq)}">${blocks.join("")}</div>`;
   } else {
     const step = [100, 250, 500, 1000, 2500].find((s) => seq.length / s <= 10) || 5000;
     const ticks = [];
     for (let p = step; p < seq.length; p += step) ticks.push(`<span style="left:${(p / seq.length) * 100}%">${p}</span>`);
-    body = `<div class="barcode" role="img" aria-label="${seq.length} residues coloured by chemistry">${cls.map((c) => `<i class="${c}"></i>`).join("")}</div>
+    body = `<div class="barcode" role="img" aria-label="${seq.length} residues coloured by ${SCHEMES[resScheme].toLowerCase()}">${[...seq].map((c, i) => residue(c, i, false)).join("")}</div>
       <div class="ticks" aria-hidden="true">${ticks.join("")}</div>`;
   }
-  const legend = Object.keys(RES_NAME).filter((k) => n[k])
-    .map((k) => `<li class="${k}"><i></i>${RES_NAME[k]} ${n[k]}</li>`).join("");
+  const names = resScheme === "charge" ? CHARGE_NAME : RES_NAME;
+  const legend = resScheme === "hydro"
+    ? `<div class="kd-scale" aria-hidden="true"><span>hydrophilic</span><i></i><span>hydrophobic</span></div>`
+    : `<ul class="residue-legend">${Object.keys(names).filter((k) => n[k]).map((k) =>
+        `<li><button type="button" class="${k}" data-k="${k}" aria-pressed="false" title="Pick out the ${names[k]} residues"><i></i>${names[k]} ${n[k]}</button></li>`).join("")}</ul>`;
+  const seg = `<div class="seg" role="group" aria-label="Colour residues by">${Object.entries(SCHEMES).map(([k, v]) =>
+    `<button type="button" data-scheme="${k}" aria-pressed="${k === resScheme}">${v}</button>`).join("")}</div>`;
+  el.classList.toggle("reveal", fresh);
   el.innerHTML = body +
-    `<p class="residue-facts"><span><b>${seq.length.toLocaleString()}</b>residues</span>
+    `<div class="residue-row"><p class="residue-facts"><span><b>${seq.length.toLocaleString()}</b>residues</span>
        <span title="Lys + Arg − Asp − Glu; ignores His and the termini">net charge ${charge > 0 ? "+" : ""}${charge}</span>
-       <span>${Math.round((100 * (n.hyd || 0)) / seq.length)}% hydrophobic</span></p>
-     <ul class="residue-legend">${legend}</ul>`;
+       <span>${Math.round((100 * (chem.hyd || 0)) / seq.length)}% hydrophobic</span>
+       <span title="GRAVY: the mean Kyte-Doolittle hydropathy; above 0 is hydrophobic overall">GRAVY ${gravy > 0 ? "+" : ""}${gravy.toFixed(2)}</span></p>
+     ${seg}</div>${legend}`;
 }
+$("#residues").addEventListener("click", (e) => {
+  const s = e.target.closest("button[data-scheme]");
+  if (s) {
+    resScheme = s.dataset.scheme;
+    try { localStorage.setItem("residues", resScheme); } catch { /* this page only */ }
+    renderQuery(state.seq, false);
+    return;
+  }
+  const b = e.target.closest("button[data-k]");
+  if (!b) return;
+  const el = $("#residues");
+  const k = el.dataset.focus === b.dataset.k ? "" : b.dataset.k;
+  if (k) el.dataset.focus = k; else delete el.dataset.focus;
+  el.querySelectorAll(".r, .barcode i").forEach((x) => x.classList.toggle("on", !!k && x.classList.contains(k)));
+  el.querySelectorAll("button[data-k]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.k === k)));
+});
+
+// At-a-glance chips from the evidence: the closest neighbour (coloured by the closeness thresholds), the consensus
+// GO terms (by aspect), the top KEGG pathway and the papers. Each opens its evidence tab.
+const ASPECT_NAME = { BP: "Biological process", MF: "Molecular function", CC: "Cellular component" };
+function renderSummary() {
+  const { matches = [], hierarchy, terms = [], kegg, articles } = state.data;
+  const el = $("#summary");
+  if (!matches.length) { el.hidden = true; el.innerHTML = ""; return; }
+  const top = Math.max(...matches.map((m) => m.similarity));
+  const level = top >= 0.9 ? "close" : top >= 0.85 ? "moderate" : "distant";
+  const items = [`<button type="button" class="sum ${level}" data-open="proteins"><span>Closest neighbour</span><b>${top.toFixed(3)}</b></button>`];
+  const go = hierarchy?.terms?.length ? hierarchy.terms.slice(0, 3).map((t) => [t, `${t.support}/${hierarchy.neighbours}`])
+    : terms.slice(0, 2).map((t) => [t, `${t.support} neighbours`]);
+  go.forEach(([t, n]) => items.push(`<button type="button" class="sum asp ${esc(t.namespace)}" data-open="go">
+      <span>${ASPECT_NAME[t.namespace] || "GO term"}</span><b>${esc(t.name || t.go_id)}</b><em>${n}</em></button>`));
+  if (kegg?.pathways?.length) {
+    const p = kegg.pathways[0];
+    items.push(`<button type="button" class="sum kegg" data-open="kegg"><span>KEGG pathway</span><b>${esc(p.name || p.map_id)}</b>
+      <em>${kegg.total_pathways > 1 ? `+${kegg.total_pathways - 1} more` : ""}</em></button>`);
+  }
+  if (articles) items.push(`<button type="button" class="sum papers" data-open="lit"><span>Literature</span><b>${articles.length} paper${articles.length === 1 ? "" : "s"}</b></button>`);
+  el.innerHTML = items.join("");
+  el.hidden = false;
+}
+$("#summary").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-open]");
+  if (!b) return;
+  document.querySelector(`.tabs button[data-tab="${b.dataset.open}"]`)?.click();
+  $(".evidence").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
+
+// Hovering a protein's chip lights up the same protein everywhere in the evidence tables
+function lightChips(e, on) {
+  const c = e.target.closest(".chip[data-acc]");
+  if (!c) return;
+  document.querySelectorAll(`.evidence .chip[data-acc="${CSS.escape(c.dataset.acc)}"]`).forEach((x) => x.classList.toggle("hl", on));
+}
+$(".evidence").addEventListener("mouseover", (e) => lightChips(e, true));
+$(".evidence").addEventListener("mouseout", (e) => lightChips(e, false));
 
 const kgLink = (type, id) => `<a class="kg-link" href="#kg/${type}/${esc(id)}" title="Open in the knowledge-graph explorer">graph</a>`;
 
@@ -218,14 +312,14 @@ function renderGo(terms) {
     const ev = t.evidence || {};
     const chips = t.supporting_proteins.map((p) => {
       const code = ev[p.uniprot_id];
-      return `<span class="chip">${esc(p.uniprot_id)}${code ? ` <span class="code ${codeClass(code)}" title="${esc(code)}">${esc(code.split(":")[0])}</span>` : ""}</span>`;
+      return `<span class="chip" data-acc="${esc(p.uniprot_id)}">${esc(p.uniprot_id)}${code ? ` <span class="code ${codeClass(code)}" title="${esc(code)}">${esc(code.split(":")[0])}</span>` : ""}</span>`;
     }).join("");
     const np = t.paper_count ?? (t.papers || []).length;
-    return `<tr><td>${quickgo(t.go_id)} ${kgLink("go", t.go_id)}<br><span>${esc(t.name || "")}</span>
+    return `<tr data-ns="${esc(t.namespace || "")}"><td>${quickgo(t.go_id)} ${kgLink("go", t.go_id)}<br><span>${esc(t.name || "")}</span>
       ${np ? `<span class="muted small" title="Papers linked to this term for its supporting proteins in the knowledge graph"> · ${np} paper${np === 1 ? "" : "s"}</span>` : ""}
       ${goDef(t)}</td>
       <td><span class="ns ${esc(t.namespace)}">${esc(t.namespace || "?")}</span></td>
-      <td class="num"><div class="support"><span class="b" style="width:${(t.support / max) * 40}px"></span>${t.support}</div></td>
+      <td class="num"><div class="support"><span class="b ${esc(t.namespace)}" style="width:${(t.support / max) * 40}px"></span>${t.support}</div></td>
       <td class="num prop">${t.propagated_support > t.support ? `<b title="${t.propagated_support - t.support} more neighbour(s) carry a more specific term below it">${t.propagated_support}</b>` : t.propagated_support ?? ""}</td>
       <td class="num">${t.max_faiss_similarity.toFixed(3)}</td>
       <td><div class="chips">${chips}</div></td></tr>`;
@@ -243,6 +337,7 @@ function lineage(path) {
     + (REL[p.rel] ? ` <i class="rel">${REL[p.rel]}</i>` : "")).join(" ");
 }
 function renderConsensus(h) {
+  state.data.hierarchy = h;
   const el = $("#go-consensus");
   el.hidden = !h;
   if (!h) { el.innerHTML = ""; return; }
@@ -265,7 +360,8 @@ function renderProteins(prots) {
   const lo = Math.min(...sims) - 0.02, hi = Math.max(...sims);
   $("#prot-table tbody").innerHTML = prots.map((p) => `<tr>
     <td class="num">${p.rank}</td><td>${uniprot(p.uniprot_id)} ${kgLink("protein", p.uniprot_id)}</td>
-    <td><div class="simbar"><span class="track"><span class="fill" style="width:${((p.similarity - lo) / Math.max(1e-6, hi - lo)) * 100}%"></span></span>${p.similarity.toFixed(3)}</div></td>
+    <td><div class="simbar"><span class="track"><span class="fill ${p.similarity >= 0.9 ? "close" : p.similarity >= 0.85 ? "moderate" : "distant"}"
+      style="width:${((p.similarity - lo) / Math.max(1e-6, hi - lo)) * 100}%"></span></span>${p.similarity.toFixed(3)}</div></td>
     <td>${esc(p.protein_name || "")}${p.gene_names?.length ? ` <span class="muted small">(${esc(p.gene_names.slice(0, 2).join(", "))})</span>` : ""}</td>
     <td><i>${esc(p.organism || "")}</i></td></tr>`).join("");
 }
@@ -282,6 +378,8 @@ function litSupports(a) {
 }
 
 function renderLit(articles) {
+  state.data.articles = articles;
+  renderSummary();
   $("#n-lit").textContent = articles.length;
   $("#lit-list").innerHTML = articles.map((a) => `<li>
     <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(a.pmid)}/" target="_blank" rel="noopener">${esc(a.title || "PMID " + a.pmid)}</a>
@@ -311,6 +409,8 @@ function predictedTags(e) {      // a ranked KO or pathway: how much of its supp
   return linkBadge("predicted", `predicted${of(e.predicted)}${f}`) + (e.low_confidence ? " " + linkBadge("low", `low confidence${of(e.low_confidence)}`) : "");
 }
 function renderKegg(kegg) {
+  state.data.kegg = kegg;
+  renderSummary();
   const btn = $("#tab-btn-kegg");
   btn.hidden = !kegg;
   if (!kegg && btn.getAttribute("aria-selected") === "true") document.querySelector('.tabs button[data-tab="go"]').click();
@@ -318,10 +418,11 @@ function renderKegg(kegg) {
   $("#kegg-pred-note").hidden = !kegg || ![...kegg.kos, ...kegg.pathways].some((e) => e.predicted);
   if (!kegg) { $("#kegg-table tbody").innerHTML = $("#ko-table tbody").innerHTML = ""; return; }
   const chip = (p) => (p.link === "predicted" || p.link === "low")
-    ? `<span class="chip link-${p.link}" title="${esc(LINK_TITLE[p.link])}">${esc(p.uniprot_id)}</span>` : `<span class="chip">${esc(p.uniprot_id)}</span>`;
+    ? `<span class="chip link-${p.link}" data-acc="${esc(p.uniprot_id)}" title="${esc(LINK_TITLE[p.link])}">${esc(p.uniprot_id)}</span>`
+    : `<span class="chip" data-acc="${esc(p.uniprot_id)}">${esc(p.uniprot_id)}</span>`;
   const chips = (sp) => `<div class="chips">${sp.map(chip).join("")}</div>`;
   const max = Math.max(1, ...kegg.pathways.map((m) => m.support), ...kegg.kos.map((k) => k.support));
-  const bar = (n) => `<div class="support"><span class="b" style="width:${(n / max) * 40}px"></span>${n}</div>`;
+  const bar = (n) => `<div class="support"><span class="b kegg" style="width:${(n / max) * 40}px"></span>${n}</div>`;
   const koLink = (k) => `<a class="kegg-id" href="#kg/ko/${esc(k)}" title="Open in the knowledge-graph explorer">${esc(k)}</a>`;
   $("#kegg-table tbody").innerHTML = kegg.pathways.map((m) => `<tr>
       <td>${keggMap(m.map_id)} ${kgLink("pathway", m.map_id)}<br>${esc(m.name || "")} ${predictedTags(m)}</td>
