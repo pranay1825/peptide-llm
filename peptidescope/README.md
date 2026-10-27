@@ -196,7 +196,7 @@ Queries take under 0.1 s on SQLite; UniProt names add 1–4 s the first time a p
 
 ## Literature tab (live search, outside the knowledge graph)
 
-The **Literature** tab, after Prompt, searches the published literature directly, separately from the papers the knowledge graph links to GO annotations (those are under **KG papers**). It runs when the tab is opened for a finished run (`app/search.py`, `GET /api/results/{id}/literature?q=`):
+The **Literature** tab, after Prompt, lists the run's knowledge-graph papers (the **KG papers** tab: the papers behind its top GO terms, tagged "Knowledge graph" with the terms each supports) first, then searches the published literature directly. It runs when the tab is opened for a finished run (`app/search.py`, `GET /api/results/{id}/literature?q=`). A keyword search rarely finds the KG papers by itself (none of insulin's six were in its top results), which is why they are added:
 
 | Source | How it is searched |
 |---|---|
@@ -205,7 +205,7 @@ The **Literature** tab, after Prompt, searches the published literature directly
 | Semantic Scholar | Graph API keyword search (`/graph/v1/paper/search`). It limits requests without a key: set `S2_API_KEY` (free) for reliable results; without one the tab says when it is busy and shows the other sources |
 | OpenAlex | Works in its Life Sciences and Health Sciences domains: journals outside PubMed, conference papers, arXiv |
 
-- **Default query:** what the sequence is, from the protein names its five closest neighbours share (`Insulin`, `"Magainin"`), with gene symbols only when no name is usable (short symbols are ambiguous elsewhere: `INS` also means inertial navigation), plus the question's own keywords. The default question and words about the answer itself ("give a bigger answer") add none. The query can be edited and run again.
+- **Default query:** what the sequence is, from the protein names its five closest neighbours share (`Insulin`, `"Magainin"`), with gene symbols only when no name is usable (short symbols are ambiguous elsewhere: `INS` also means inertial navigation), plus the question's own keywords. The default question and words about the answer itself ("give a bigger answer") add none. The query is built automatically; the tab has no search box.
 - **Results:** up to `SEARCH_PER_SOURCE` (15) per source, merged into one list: the same DOI, PMID or title is one paper, tagged with every source that has it, in relevance order (each source's first hit, then each one's second). Filter by source, sort by relevance, year or citations, open abstracts, and follow the link to the full search on each site. A search takes about 5 s and is cached for `SEARCH_CACHE_HOURS` (24). Rate limits and server errors (429, 5xx) are retried with exponential backoff: about 1, 2 and 4 s plus random jitter, or the server's Retry-After, at most 4 tries.
 - The annotation does not use these papers; the LLM sees only the knowledge-graph evidence.
 

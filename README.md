@@ -44,6 +44,7 @@ On the 229 peptides with no detectable homolog, where DIAMOND finds nothing, fin
 |---|---|
 | [`pipeline/`](pipeline/) | Steps 1–9, the graph layers 7a–7d and both evaluations, one folder per step, as they ran ([details](pipeline/README.md)) |
 | [`peptidescope/`](peptidescope/) | The web app: FastAPI + streaming UI, sign-in, local or hosted LLM, Hugging Face deployment ([README](peptidescope/README.md)) |
+| [`peptidescope-hierarchy/`](peptidescope-hierarchy/) | A copy of the web app with graph layers: GO terms scored over protein → GO → protein → GO, four layers weighted 1, 0.5, 0.25, 0.125, with the added terms' papers and a layered evidence graph; runs on port 8001 beside the main app ([README](peptidescope-hierarchy/README.md), section "Graph layers") |
 | [`docs/`](docs/) | Pipeline documentation (PDF, Word) and the architecture figure |
 | `release_manifest.tsv` | Every large file: release asset name, where it goes, size, SHA-256 |
 | `download_data.sh` | Fetches release assets into place and verifies their checksums |

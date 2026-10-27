@@ -16,16 +16,38 @@ LINEAGE_SHOWN = 2       # nearest ancestors shown for each consensus term (the a
 
 SYSTEM = "You are a biological function-annotation assistant."
 
+# The question asked when the question box is left empty: answered with the standard six-part annotation. A question
+# of the user's own is answered directly instead, in the format it asks for (OWN_QUESTION).
+DEFAULT_QUESTION = "What functional annotation is most strongly supported for this peptide?"
+SIX_PARTS = """Return the answer using this structure:
+
+1. Query peptide (the sequence and its length only; no interpretation here)
+2. Retrieved evidence
+3. Candidate functional annotations
+4. Literature support
+5. Evidence-based interpretation
+6. Limitations / uncertainty"""
+OWN_QUESTION = """Answer the user question above directly and completely, using only the retrieved evidence. If the question
+asks for a format (a table, a list, a length, particular sections), follow it. Then add two short sections:
+- Evidence: the UniProt IDs, GO IDs and PMIDs the answer rests on
+- Limitations: what the evidence does not establish"""
+
+
+def _by_evidence(t, proteins):
+    """A term's supporting proteins grouped by UniProt evidence code, each protein once: "IDA: P01308; IEA: Q6YK33, ..."
+    (the code tells experimental from electronic evidence; the source after it is left out to keep the prompt short)."""
+    groups = {}
+    for sp in t["supporting_proteins"]:
+        rec = proteins.get(sp["uniprot_id"], {})
+        code = next((g.get("evidence") for g in rec.get("go_terms", []) if g.get("go_id") == t["go_id"] and g.get("evidence")), None)
+        groups.setdefault(code.split(":")[0] if code else "code not provided", []).append(sp["uniprot_id"])
+    return "; ".join(f"{c}: {', '.join(ids)}" for c, ids in groups.items())
+
 
 def _go_context(ranked, proteins, included, max_terms=MAX_GO_TERMS):
     lines = []
     shown_ids = {t["go_id"] for t in ranked[:max_terms]}
     for t in ranked[:max_terms]:
-        evidence = []
-        for sp in t["supporting_proteins"]:
-            rec = proteins.get(sp["uniprot_id"], {})
-            codes = [g.get("evidence") for g in rec.get("go_terms", []) if g.get("go_id") == t["go_id"]]
-            evidence.append(f"{sp['uniprot_id']}: evidence={codes[0] if codes and codes[0] else 'not provided'}")
         linked = {p["pmid"] for p in t.get("papers", [])}
         shown = sorted(linked & included, key=int)
         papers = (f"{', '.join('PMID ' + p for p in shown)} (abstracts below)" if shown else "none included")
@@ -39,8 +61,7 @@ def _go_context(ranked, proteins, included, max_terms=MAX_GO_TERMS):
             f"GO term: {t['go_id']} ({t.get('name') or 'name unavailable'}; {t.get('namespace') or '?'})\n"
             f"Support count: {support}\n"
             + (f"Broader term(s) in this list: {', '.join(broader)}\n" if broader else "") +
-            f"Supporting proteins: {', '.join(sp['uniprot_id'] for sp in t['supporting_proteins'])}\n"
-            f"Annotation evidence: {'; '.join(evidence) if evidence else 'not provided'}\n"
+            f"Supporting proteins by evidence code: {_by_evidence(t, proteins) or 'none'}\n"
             f"Linked papers: {papers if linked else 'none in the knowledge graph'}"
         )
     if len(ranked) > max_terms:
@@ -214,14 +235,7 @@ INSTRUCTIONS
 7. If the evidence is insufficient or conflicting, say so explicitly.
 8. Give the final interpretation specifically for the query peptide.
 
-Return the answer using this structure:
-
-1. Query peptide (the sequence and its length only; no interpretation here)
-2. Retrieved evidence
-3. Candidate functional annotations
-4. Literature support
-5. Evidence-based interpretation
-6. Limitations / uncertainty
+{SIX_PARTS if question.strip() == DEFAULT_QUESTION else OWN_QUESTION}
 
 Use GO IDs exactly as supplied in the retrieved evidence.
 """.strip()

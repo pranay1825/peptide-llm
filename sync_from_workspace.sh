@@ -5,6 +5,7 @@
 #   pipeline/     <- Server_files/Peptide_llm   (steps 1-9, evaluations; folder names unchanged,
 #                                                because the scripts find each other's files by them)
 #   peptidescope/ <- peptide-rag-app            (the web app)
+#   peptidescope-hierarchy/ <- peptide-rag-app-hierarchy  (the web app with graph layers, port 8001)
 #
 # Files over 10 MB are not copied: they are assets of the GitHub release (see release_manifest.tsv
 # and download_data.sh). Secrets (.env, space.env, accounts), caches, the HPC offline install
@@ -35,6 +36,14 @@ rsync -rt --delete \
   --exclude '/tools/devtunnel.exe' --exclude '/*.zip' \
   --exclude '__pycache__/' --exclude '*.pyc' \
   "$LLM/peptide-rag-app/" peptidescope/
+
+# the copy of the app with graph layers (protein -> GO -> protein -> GO), same exclusions
+rsync -rt --delete \
+  --exclude '/.env' --exclude '/data/' --exclude '/.venv/' \
+  --exclude '/deploy/huggingface/space.env' --exclude '/deploy/huggingface/space_users.json' \
+  --exclude '/tools/devtunnel.exe' --exclude '/*.zip' \
+  --exclude '__pycache__/' --exclude '*.pyc' \
+  "$LLM/peptide-rag-app-hierarchy/" peptidescope-hierarchy/
 
 mkdir -p docs
 cp -p "$LLM/Documents/peptide_rag_pipeline_complete_documentation.pdf" "$LLM/Documents/pipeline_documentation.docx" \

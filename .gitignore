@@ -22,6 +22,7 @@ validation_kegg_kos.tsv
 space.env
 space_users.json
 peptidescope/data/
+peptidescope-hierarchy/data/
 __pycache__/
 *.pyc
 .venv/

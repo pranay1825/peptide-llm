@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeptideScope (hierarchy)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}</script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+
+<!-- Sign in -->
+<section id="login" class="login" hidden>
+  <form id="login-form" class="login-card">
+    <h1 class="brand">Peptide<span>Scope</span> <small class="variant">hierarchy</small></h1>
+    <p class="muted">Evidence-grounded function annotation for peptide sequences.</p>
+    <label for="lu">Username</label>
+    <input id="lu" autocomplete="username" required>
+    <label for="lp">Password</label>
+    <input id="lp" type="password" autocomplete="current-password" required>
+    <p id="login-error" class="error" hidden></p>
+    <button class="primary" type="submit">Sign in</button>
+    <p class="muted small">Ask the lab admin for an account.</p>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <h1 class="brand">Peptide<span>Scope</span> <small class="variant">hierarchy</small></h1>
+    <nav class="views" aria-label="Views">
+      <a href="#" data-view="annotate">Annotate</a>
+      <a href="#kg" data-view="kg">Knowledge graph</a>
+    </nav>
+    <div class="status" id="status" aria-label="System status"></div>
+    <div class="user">
+      <button id="theme-toggle" class="ghost small" type="button">Dark mode</button>
+      <span id="who"></span>
+      <button id="logout" class="ghost small">Sign out</button>
+    </div>
+  </header>
+
+  <div class="layout" id="view-annotate">
+    <aside class="side">
+      <form id="query-form" class="panel">
+        <div class="field">
+          <label for="seq">Peptide sequence <span class="muted">(plain or FASTA)</span></label>
+          <textarea id="seq" rows="6" spellcheck="false" required>MKTLLLTLVVVTIVCLDLGY</textarea>
+          <div class="examples" id="examples"></div>
+        </div>
+        <div class="field">
+          <label for="question">Question <span class="muted">(optional)</span></label>
+          <textarea id="question" rows="3" placeholder="Empty: the standard annotation. Or ask something, e.g. Is it antimicrobial? Answer as a table."></textarea>
+        </div>
+        <label class="check">
+          <input id="skip-exact" type="checkbox">
+          <span>Skip exact matches <span class="muted small">(leave out Swiss-Prot entries with this exact sequence, e.g. the peptide's own entry)</span></span>
+        </label>
+        <div class="row">
+          <div class="field">
+            <label for="topk">Neighbours (top-k)</label>
+            <input id="topk" type="number" min="1" max="50" value="10">
+          </div>
+          <button id="run" class="primary" type="submit">Annotate</button>
+        </div>
+      </form>
+
+      <section class="panel history">
+        <h2>Recent runs</h2>
+        <ul id="history"><li class="muted small">No runs yet.</li></ul>
+      </section>
+    </aside>
+
+    <main class="main">
+      <section class="query-head" aria-label="Query">
+        <div class="qh-row">
+          <h2>Query sequence</h2>
+          <span id="run-meta" class="muted small"></span>
+        </div>
+        <div id="residues" class="residues"></div>
+        <ol class="stages" id="stages" aria-label="Pipeline">
+          <li data-stage="matches"><b>Nearest proteins</b><span>fine-tuned ESM-2, cosine search</span></li>
+          <li data-stage="go_terms"><b>Knowledge graph</b><span>GO terms ranked by support</span></li>
+          <li data-stage="evidence"><b>Literature</b><span>papers per GO term</span></li>
+          <li data-stage="llm"><b>Annotation</b><span id="llm-name">written from the evidence</span></li>
+        </ol>
+        <div id="summary" class="summary" aria-label="Evidence at a glance" hidden></div>
+      </section>
+
+      <div id="banner" class="banner" hidden></div>
+
+      <section class="panel answer">
+        <div class="answer-head">
+          <h2>Annotation</h2>
+        </div>
+        <div id="answer" class="md"><p class="muted">Paste a sequence and choose <b>Annotate</b>. The answer is written only from the retrieved evidence shown below it.</p></div>
+        <div id="continue" class="continue" hidden>
+          <span class="muted small">The answer reached the model's length limit and was cut off.</span>
+          <button id="continue-btn" class="ghost" type="button">Continue answer</button>
+        </div>
+        <div id="chat" class="chat" hidden>
+          <div id="chat-log"></div>
+          <form id="chat-form" class="chat-form">
+            <label for="chat-input" class="sr">Ask a follow-up question</label>
+            <input id="chat-input" placeholder="Ask a follow-up about this peptide's evidence…" autocomplete="off">
+            <button class="primary" type="submit">Ask</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel evidence">
+        <div class="tabs" role="tablist" aria-label="Evidence">
+          <button role="tab" data-tab="go" aria-selected="true">GO candidates <span id="n-go" class="count"></span></button>
+          <button role="tab" data-tab="proteins" aria-selected="false">Neighbours <span id="n-prot" class="count"></span></button>
+          <button role="tab" data-tab="lit" aria-selected="false" title="Papers linked in the knowledge graph to the GO annotations above">KG papers <span id="n-lit" class="count"></span></button>
+          <button role="tab" data-tab="kegg" aria-selected="false" id="tab-btn-kegg" hidden>KEGG pathways <span id="n-kegg" class="count"></span></button>
+          <button role="tab" data-tab="graph" aria-selected="false">Evidence graph</button>
+          <button role="tab" data-tab="prompt" aria-selected="false">Prompt</button>
+          <button role="tab" data-tab="search" aria-selected="false" title="Search PubMed, bioRxiv, medRxiv, Semantic Scholar and OpenAlex">Literature <span id="n-search" class="count"></span></button>
+        </div>
+        <div class="tab" id="tab-go">
+          <div id="go-consensus" class="consensus" hidden></div>
+          <div id="go-layers" class="consensus layers" hidden></div>
+          <p class="note">Weighted support = layer 1 (how many retrieved neighbours carry the term) plus the layers beyond, each counting less. It is a score, not a probability.
+            <span class="hier-note">"With more specific" also counts neighbours annotated with a more specific term below it in the GO hierarchy.</span>
+            <span class="code exp">EXP</span> experimental · <span class="code cur">ISS</span> curated/phylogenetic · <span class="code iea">IEA</span> electronic</p>
+          <div class="scroll"><table id="go-table"><thead><tr><th>GO term</th><th>Aspect</th><th class="num">Support</th><th class="num prop" title="Neighbours carrying the term or a more specific term below it (GO is_a / part_of)">With more specific</th><th class="num">Max cos</th><th>Supporting proteins · evidence</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="tab" id="tab-proteins" hidden>
+          <div class="scroll"><table id="prot-table"><thead><tr><th class="num">#</th><th>UniProt</th><th>Cosine</th><th>Protein</th><th>Organism</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="tab" id="tab-lit" hidden><ol id="lit-list" class="lit"></ol></div>
+        <div class="tab" id="tab-kegg" hidden>
+          <p class="note">KEGG pathways reached through the KEGG Orthology (KO) groups of the retrieved neighbours. Support = how many
+            neighbours are in the pathway; a count, not a probability. Pathway membership comes from orthology, so it is context
+            rather than direct evidence. Global overview maps (such as "Metabolic pathways") are left out.</p>
+          <p class="note" id="kegg-pred-note" hidden>Dashed chips: neighbours KEGG links to no KO, whose KO was <span class="link-tag predicted">predicted</span>
+            by KofamScan from the sequence; red: <span class="link-tag low">low confidence</span>, the KO's profile has an F-measure below 0.7
+            (about 59% of such predictions agreed with KEGG, against 99% for F ≥ 0.9). Predicted links count towards support like KEGG's.</p>
+          <div class="scroll"><table id="kegg-table"><thead><tr><th>Pathway</th><th>Class</th><th class="num">Support</th><th>Supporting proteins</th><th>Via KO</th></tr></thead><tbody></tbody></table></div>
+          <h3 class="small muted">KO groups</h3>
+          <div class="scroll"><table id="ko-table"><thead><tr><th>KO</th><th>Name</th><th class="num">Support</th><th>Supporting proteins</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="tab" id="tab-graph" hidden><div class="graph-wrap"><div id="graph"></div></div><p class="note" id="graph-note"></p></div>
+        <div class="tab" id="tab-prompt" hidden><pre id="prompt" class="prompt">Run an annotation to see the exact evidence sent to the model.</pre></div>
+        <div class="tab" id="tab-search" hidden>
+          <div class="search-bar">
+            <div id="search-sources" class="search-sources" role="group" aria-label="Show papers from"></div>
+            <label class="search-sort">Sort
+              <select id="search-sort"><option value="rank">Relevance</option><option value="new">Newest</option><option value="cited">Most cited</option></select></label>
+          </div>
+          <p id="search-status" class="muted small">Run or open an annotation, then search here.</p>
+          <ol id="search-list" class="search-list"></ol>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Knowledge-graph explorer -->
+  <div class="layout" id="view-kg" hidden>
+    <aside class="side">
+      <form id="kg-search" class="panel" role="search">
+        <div class="field">
+          <label for="kg-q">Search the knowledge graph</label>
+          <input id="kg-q" placeholder="UniProt accession, GO ID, GO term name, PMID, KO or pathway" autocomplete="off" spellcheck="false">
+          <div class="examples" id="kg-examples"></div>
+        </div>
+        <ul id="kg-results" class="kg-results"></ul>
+      </form>
+      <section class="panel small muted kg-about">
+        <h2>About this graph</h2>
+        <p>Every Swiss-Prot protein is linked to the GO terms it is annotated with (step 7 of the pipeline). Annotations use the same graph: a peptide's FAISS neighbours are looked up here and their GO terms counted.</p>
+        <p id="kg-about-direct">It holds direct annotations only: parent terms are not added. Papers are linked to the GO annotations they support.</p>
+        <p id="kg-about-hier" hidden>Annotations are direct, and the GO hierarchy (is_a and part_of links from go-basic.obo) connects every term to its parents up to the root, so broader terms can be counted too. Papers are linked to the GO annotations they support.</p>
+        <p id="kg-about-kegg" hidden>KEGG (on this machine only): proteins are linked to KEGG Orthology groups and, through them, to KEGG reference pathways. Proteins KEGG links to no KO have one predicted by KofamScan where its profiles match, marked as predicted (low confidence below F-measure 0.7).</p>
+      </section>
+    </aside>
+    <main class="main" id="kg-main"></main>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+<script src="/static/kg.js"></script>
+</body>
+</html>

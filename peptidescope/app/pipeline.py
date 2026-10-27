@@ -17,7 +17,7 @@ import uuid
 from . import literature, llm
 from .config import settings
 from .kg import definition, kg
-from .prompt import CONTINUE_RULES, FOLLOWUP_RULES, MAX_GO_TERMS, SYSTEM, build_prompt
+from .prompt import CONTINUE_RULES, DEFAULT_QUESTION, FOLLOWUP_RULES, MAX_GO_TERMS, SYSTEM, build_prompt
 from .retrieval import clean_sequence, retriever
 
 log = logging.getLogger(__name__)
@@ -26,7 +26,6 @@ KEGG_SHOWN = 20     # KO groups and pathways sent to the browser (the prompt tak
 CHARS_PER_TOKEN = 3.3           # conservative: evidence prompts are dense with IDs (insulin measured 3.6 on Groq)
 # (abstract characters, GO terms) tried in turn until the prompt fits; then papers are dropped from the end
 SHORTER = ((800, 25), (500, 25), (300, 25), (300, 18), (150, 18), (150, 12))
-DEFAULT_QUESTION = "What functional annotation is most strongly supported for this peptide?"
 CONTINUE_MIN_TAIL = 1500        # characters of a cut-off answer always sent back, so the model sees where it stopped
 CONTINUE_TOKENS = 1000          # reply room kept for each continuation; the rest of the budget shows the answer so far
 CONTINUE_MIN_TOKENS = 200       # a continuation with less room than this is not worth asking for

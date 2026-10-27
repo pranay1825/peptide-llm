@@ -250,40 +250,71 @@ def _keys(item):
     return keys
 
 
-def merge(lists):
-    """Relevance-interleaved: each source's first hit, then each one's second, ...; one entry per paper."""
+def merge(lists, first=None):
+    """One entry per paper: the `first` items (the run's knowledge-graph papers) in their order, then the searches
+    relevance-interleaved, each source's first hit, then each one's second, ...; a paper found again gains the
+    source and any missing details."""
     merged, index = [], {}
+
+    def add(item, src):
+        hit = next((index[k] for k in _keys(item) if k in index), None)
+        if hit is None:
+            hit = {**item, "sources": [src], "rank": len(merged)}
+            merged.append(hit)
+        else:
+            if src not in hit["sources"]:
+                hit["sources"].append(src)
+            for f in ("abstract", "doi", "pmid", "venue", "year", "kg_terms"):
+                hit[f] = hit.get(f) or item.get(f)
+            if item.get("cited_by") is not None:
+                hit["cited_by"] = max(hit.get("cited_by") or 0, item["cited_by"])
+            if not hit.get("authors"):
+                hit["authors"], hit["n_authors"] = item.get("authors"), item.get("n_authors")
+        for k in _keys(hit):
+            index[k] = hit
+
+    for src, items in (first or {}).items():
+        for item in items:
+            add(item, src)
     for i in range(max((len(v) for v in lists.values()), default=0)):
         for src, items in lists.items():
-            if i >= len(items):
-                continue
-            item = items[i]
-            keys = _keys(item)
-            hit = next((index[k] for k in keys if k in index), None)
-            if hit is None:
-                hit = {**item, "sources": [src], "rank": len(merged)}
-                merged.append(hit)
-            else:
-                if src not in hit["sources"]:
-                    hit["sources"].append(src)
-                for f in ("abstract", "doi", "pmid", "venue", "year"):
-                    hit[f] = hit.get(f) or item.get(f)
-                if item.get("cited_by") is not None:
-                    hit["cited_by"] = max(hit.get("cited_by") or 0, item["cited_by"])
-                if not hit.get("authors"):
-                    hit["authors"], hit["n_authors"] = item.get("authors"), item.get("n_authors")
-            for k in _keys(hit):
-                index[k] = hit
+            if i < len(items):
+                add(items[i], src)
     return merged
+
+
+async def kg_papers(client, articles):
+    """The run's knowledge-graph papers (those behind its top GO terms), with authors from PubMed and the GO terms
+    each one supports."""
+    recs = {x["pmid"]: x for x in await fetch_pubmed(client, [str(a["pmid"]) for a in articles])}
+    items = []
+    for a in articles:
+        pmid = str(a["pmid"])
+        rec = recs.get(pmid, {})
+        terms = list(dict.fromkeys(s.get("name") or s.get("go_id") for s in a.get("supports") or [] if s.get("go_id")))
+        items.append(_item(
+            title=a.get("title") or rec.get("title"), authors=rec.get("authors") or [], n_authors=rec.get("n_authors") or 0,
+            venue=a.get("journal") or rec.get("journal"), year=a.get("year") or rec.get("year"), doi=a.get("doi") or rec.get("doi"),
+            pmid=pmid, url=f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/", abstract=a.get("abstract") or rec.get("abstract"),
+            cited_by=None, preprint=False, kg_terms=terms[:4]))
+    return items
 
 
 # ---------- entry point ----------
 
-async def search(query):
+async def search(query, articles=()):
     n = settings.search_per_source
     async with httpx.AsyncClient(timeout=25, headers=HEADERS, follow_redirects=True) as client:
-        results = await asyncio.gather(*(_cached(src, client, query, n) for src in RUNNERS), return_exceptions=True)
-    sources, lists = [], {}
+        kg, *results = await asyncio.gather(kg_papers(client, articles),
+                                            *(_cached(src, client, query, n) for src in (RUNNERS if query else ())),
+                                            return_exceptions=True)
+    if isinstance(kg, Exception):                # PubMed down: the papers still list, without authors
+        log.warning("knowledge-graph papers: %s", kg)
+        kg = [_item(title=a.get("title"), authors=[], n_authors=0, venue=a.get("journal"), year=a.get("year"),
+                    doi=a.get("doi"), pmid=str(a["pmid"]), url=f"https://pubmed.ncbi.nlm.nih.gov/{a['pmid']}/",
+                    abstract=a.get("abstract"), cited_by=None, preprint=False) for a in articles]
+    sources = [{"key": "kg", "label": "Knowledge graph", "total": len(kg), "url": None}] if articles else []
+    lists = {}
     for (src, (label, url)), res in zip(SOURCES.items(), results):
         info = {"key": src, "label": label, "url": url.format(quote(plain(query) if src == "s2" else query))}
         if isinstance(res, Exception):
@@ -293,17 +324,16 @@ async def search(query):
         else:
             info["total"], lists[src] = res[0], res[1]
         sources.append(info)
-    return {"sources": sources, "items": merge(lists)}
+    return {"sources": sources, "items": merge(lists, first={"kg": kg})}
 
 
 async def for_run(r, q=""):
-    """Search for a saved run: its default query, or the one typed in the tab."""
+    """Search for a saved run: its default query, or the one typed in the tab. The run's knowledge-graph papers
+    (its KG papers tab) come first whatever the query."""
     ev = r["evidence"]
     subject = subject_terms(ev.get("matches") or [])
     if not subject and ev.get("terms"):
         subject = [ev["terms"][0].get("name") or ev["terms"][0]["go_id"]]
     default = build_query(subject, topic_terms(r.get("question"), subject))
     query = (q or "").strip() or default
-    if not query:
-        return {"query": "", "default_query": "", "sources": [], "items": []}
-    return {"query": query, "default_query": default, **await search(query)}
+    return {"query": query, "default_query": default, **await search(query, ev.get("articles") or [])}

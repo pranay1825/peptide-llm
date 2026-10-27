@@ -102,7 +102,7 @@ $("#history").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-id]"); if (!b || state.busy) return;
   const r = await api(`/api/results/${b.dataset.id}`);
   state.resultId = r.id;
-  $("#seq").value = r.sequence; $("#question").value = r.question;
+  $("#seq").value = r.sequence; $("#question").value = r.question === DEFAULT_QUESTION ? "" : r.question || "";
   resetView();
   renderQuery(r.sequence);
   const ev = r.evidence;
@@ -181,6 +181,7 @@ const KD = { I: 4.5, V: 4.2, L: 3.8, F: 2.8, C: 2.5, M: 1.9, A: 1.8, G: -0.4, T:
   P: -1.6, H: -3.2, E: -3.5, Q: -3.5, D: -3.5, N: -3.5, K: -3.9, R: -4.5 };
 const SCHEMES = { chem: "Chemistry", charge: "Charge", hydro: "Hydropathy" };
 const SHOW_LETTERS = 160;
+const DEFAULT_QUESTION = "What functional annotation is most strongly supported for this peptide?";   // prompt.DEFAULT_QUESTION
 let resScheme = "chem";
 try { if (SCHEMES[localStorage.getItem("residues")]) resScheme = localStorage.getItem("residues"); } catch { /* default */ }
 
@@ -483,11 +484,10 @@ document.querySelector(".tabs").addEventListener("click", (e) => {
 // ---------- Literature tab: PubMed, bioRxiv/medRxiv, Semantic Scholar and OpenAlex (app/search.py) ----------
 // Searched when the tab opens, for a saved run (an annotation is saved when it finishes); independent of the
 // knowledge graph and of the annotation.
-const SOURCE_LABEL = { pubmed: "PubMed", preprints: "bioRxiv / medRxiv", s2: "Semantic Scholar", openalex: "OpenAlex" };
+const SOURCE_LABEL = { kg: "Knowledge graph", pubmed: "PubMed", preprints: "bioRxiv / medRxiv", s2: "Semantic Scholar", openalex: "OpenAlex" };
 const tabOpen = (t) => !$(`#tab-${t}`).hidden;
 function resetSearch() {
   state.search = null;
-  $("#search-q").value = ""; $("#search-reset").hidden = true;
   $("#search-sources").innerHTML = ""; $("#search-list").innerHTML = ""; $("#n-search").textContent = "";
   $("#search-status").textContent = state.saved ? "" : "Run or open an annotation, then search here.";
 }
@@ -496,19 +496,18 @@ function searchIfNeeded() {
     $("#search-status").textContent = state.busy ? "The search opens when the annotation finishes." : "Run or open an annotation, then search here.";
     return;
   }
-  if (state.search?.rid !== state.resultId) runSearch("");
+  if (state.search?.rid !== state.resultId) runSearch();
 }
-async function runSearch(q) {
+// the query is built on the server from the run (app/search.py: neighbours' protein names + question keywords)
+async function runSearch() {
   const rid = state.resultId;
   state.search = { rid, data: null, filter: "all" };
   $("#search-status").textContent = "Searching PubMed, bioRxiv, medRxiv, Semantic Scholar and OpenAlex…";
   $("#search-list").innerHTML = ""; $("#search-sources").innerHTML = ""; $("#n-search").textContent = "";
   try {
-    const d = await api(`/api/results/${rid}/literature?q=${encodeURIComponent(q)}`);
+    const d = await api(`/api/results/${rid}/literature`);
     if (state.search?.rid !== rid) return;            // another run was opened meanwhile
     state.search.data = d;
-    $("#search-q").value = d.query;
-    $("#search-reset").hidden = !d.default_query || d.query === d.default_query;
     renderSearch();
   } catch (err) {
     if (state.search?.rid === rid) $("#search-status").textContent = `The search failed: ${err.message}`;
@@ -529,14 +528,15 @@ function renderSearch() {
     d.sources.map((s) => s.error
       ? `<span class="src-chip src-${s.key} off" title="${esc(s.error)}">${esc(s.label)} <b>unavailable</b></span>`
       : `<button type="button" class="src-chip src-${s.key}" data-src="${s.key}" aria-pressed="${filter === s.key}"
-           title="${fmtN(s.total)} matches in ${esc(s.label)}; the top ${counts[s.key] || 0} are listed">${esc(s.label)} <b>${counts[s.key] || 0}</b></button>`).join("");
+           title="${s.key === "kg" ? "Papers the knowledge graph links to this run's GO terms (the KG papers tab)"
+             : `${fmtN(s.total)} matches in ${esc(s.label)}; the top ${counts[s.key] || 0} are listed`}">${esc(s.label)} <b>${counts[s.key] || 0}</b></button>`).join("");
   const order = $("#search-sort").value;
   const items = d.items.filter((p) => filter === "all" || p.sources.includes(filter));
   const year = (p) => +(p.year || 0);
   if (order === "new") items.sort((a, b) => year(b) - year(a) || a.rank - b.rank);
   if (order === "cited") items.sort((a, b) => (b.cited_by ?? -1) - (a.cited_by ?? -1) || a.rank - b.rank);
   const errors = d.sources.filter((s) => s.error).map((s) => s.error);
-  const links = d.sources.filter((s) => !s.error).map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`);
+  const links = d.sources.filter((s) => !s.error && s.url).map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`);
   $("#search-status").innerHTML = (items.length ? `${items.length} paper${items.length === 1 ? "" : "s"}. ` : "No papers found for this query. ")
     + (links.length ? `See every match on ${links.join(", ")}.` : "") + (errors.length ? ` ${errors.map(esc).join(" ")}` : "");
   $("#search-list").innerHTML = items.map((p) => `<li class="paper">
@@ -547,13 +547,9 @@ function renderSearch() {
         ${p.cited_by != null ? `<span class="cites" title="Citations counted by ${p.sources.includes("s2") ? "Semantic Scholar" : "OpenAlex or Europe PMC"}">${fmtN(p.cited_by)} citation${p.cited_by === 1 ? "" : "s"}</span>` : ""}
         ${p.pmid ? `<a class="pmid" href="https://pubmed.ncbi.nlm.nih.gov/${esc(p.pmid)}/" target="_blank" rel="noopener">PMID ${esc(p.pmid)}</a>` : ""}
         ${p.doi ? `<a class="doi" href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>
+      ${p.kg_terms?.length ? `<div class="paper-kg">Evidence in the knowledge graph for ${p.kg_terms.map(esc).join(", ")}</div>` : ""}
       ${p.abstract ? `<details><summary>Abstract</summary><p>${esc(p.abstract)}</p></details>` : ""}</li>`).join("");
 }
-$("#search-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (state.saved && state.resultId) runSearch($("#search-q").value.trim());
-});
-$("#search-reset").addEventListener("click", () => runSearch(""));
 $("#search-sort").addEventListener("change", () => state.search?.data && renderSearch());
 $("#search-sources").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-src]");
@@ -575,7 +571,8 @@ $("#query-form").addEventListener("submit", async (e) => {
   let answer = "";
   const ansEl = $("#answer");
   try {
-    await stream("/api/annotate", { sequence: $("#seq").value, question: $("#question").value, top_k: +$("#topk").value,
+    // an empty question box asks the standard question (prompt.DEFAULT_QUESTION): the six-part annotation
+    await stream("/api/annotate", { sequence: $("#seq").value, question: $("#question").value.trim(), top_k: +$("#topk").value,
                                    skip_exact: $("#skip-exact").checked }, (ev, d) => {
       if (ev === "start") {
         state.resultId = d.id; renderQuery(d.sequence);

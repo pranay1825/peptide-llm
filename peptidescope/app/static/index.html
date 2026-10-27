@@ -55,8 +55,8 @@
           <div class="examples" id="examples"></div>
         </div>
         <div class="field">
-          <label for="question">Question</label>
-          <textarea id="question" rows="3">What functional annotation is most strongly supported for this peptide?</textarea>
+          <label for="question">Question <span class="muted">(optional)</span></label>
+          <textarea id="question" rows="3" placeholder="Empty: the standard annotation. Or ask something, e.g. Is it antimicrobial? Answer as a table."></textarea>
         </div>
         <label class="check">
           <input id="skip-exact" type="checkbox">
@@ -149,15 +149,6 @@
         <div class="tab" id="tab-graph" hidden><div id="graph"></div><p class="note">Query → retrieved neighbours → their top-supported GO terms; dashed links join a GO term to a broader one among them (GO hierarchy). Double-click a node to open it.</p></div>
         <div class="tab" id="tab-prompt" hidden><pre id="prompt" class="prompt">Run an annotation to see the exact evidence sent to the model.</pre></div>
         <div class="tab" id="tab-search" hidden>
-          <form id="search-form" class="search-form" role="search">
-            <label for="search-q" class="sr">Search query</label>
-            <input id="search-q" autocomplete="off" spellcheck="false" placeholder="Search PubMed, bioRxiv, medRxiv, Semantic Scholar and OpenAlex">
-            <button class="primary" type="submit">Search</button>
-            <button class="ghost" type="button" id="search-reset" hidden>Default query</button>
-          </form>
-          <p class="note">Searched live in PubMed, bioRxiv and medRxiv, Semantic Scholar and OpenAlex, separately from the knowledge graph.
-            The default query names what the sequence is (the protein names its closest neighbours share) and adds your question's keywords.
-            Edit it to search for anything. The annotation does not use these papers.</p>
           <div class="search-bar">
             <div id="search-sources" class="search-sources" role="group" aria-label="Show papers from"></div>
             <label class="search-sort">Sort
