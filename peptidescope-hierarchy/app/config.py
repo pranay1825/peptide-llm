@@ -60,6 +60,9 @@ class Settings:
     layer_proteins: int = int(_env("LAYER_PROTEINS", "300"))
     # of the MAX_PUBMED_RECORDS papers, up to LAYER_PAPERS go to the GO terms the layers add (first reached beyond layer 1)
     layer_papers: int = int(_env("LAYER_PAPERS", "4"))
+    # and, for each layer beyond the first, up to LAYER_EXTRA_PAPERS more papers for the terms it adds are listed
+    # (KG papers and Literature tabs), not sent to the LLM
+    layer_extra_papers: int = int(_env("LAYER_EXTRA_PAPERS", "6"))
     # KEGG layer (KO groups + pathways), local use only: KEGG data may not be redistributed, so it is a
     # separate file (scripts/build_kegg_sqlite.py) that the SQLite backend attaches when present
     kegg_sqlite: str = _env("KEGG_SQLITE", str(APP_ROOT / "data/kegg.sqlite"))

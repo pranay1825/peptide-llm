@@ -360,7 +360,8 @@ function renderGo(terms) {
     return `<tr data-ns="${esc(t.namespace || "")}"><td>${quickgo(t.go_id)} ${kgLink("go", t.go_id)}
       ${t.layer > 1 ? `<span class="layer-tag" title="No neighbour carries this term: it comes from layer-${t.layer} proteins">layer ${t.layer}</span>` : ""}
       <br><span>${esc(t.name || "")}</span>
-      ${np ? `<span class="muted small" title="Papers linked to this term for its supporting proteins in the knowledge graph"> · ${np} paper${np === 1 ? "" : "s"}</span>` : ""}
+      ${np ? ` · <button type="button" class="linkish small term-papers" data-go="${esc(t.go_id)}" aria-expanded="false"
+        title="Papers the knowledge graph links to this term for its supporting proteins (any layer)">${np} paper${np === 1 ? "" : "s"}</button>` : ""}
       ${goDef(t)}</td>
       <td><span class="ns ${esc(t.namespace)}">${esc(t.namespace || "?")}</span></td>
       <td class="num"><div class="support"><span class="b ${esc(t.namespace)}" style="width:${(score(t) / max) * 40}px"></span>${layered ? score(t).toFixed(2) : t.support}</div></td>
@@ -371,6 +372,34 @@ function renderGo(terms) {
   }).join("") || `<tr><td colspan="${6 + nl}" class="muted">No GO terms found for the retrieved neighbours.</td></tr>`;
   drawGraph();
 }
+
+// GO table: "N papers" opens a row under the term listing the KG papers behind it (titles from /api/papers)
+async function toggleTermPapers(btn) {
+  const tr = btn.closest("tr");
+  const open = tr.nextElementSibling?.classList.contains("papers-row");
+  if (open) { tr.nextElementSibling.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+  btn.setAttribute("aria-expanded", "true");
+  const t = state.data.terms.find((x) => x.go_id === btn.dataset.go);
+  const byPmid = {};
+  (t.papers || []).forEach((p) => (byPmid[p.pmid] ||= []).push(p));
+  const row = document.createElement("tr");
+  row.className = "papers-row";
+  row.innerHTML = `<td colspan="${tr.children.length}"><p class="muted small">Loading papers…</p></td>`;
+  tr.after(row);
+  let recs = {};
+  try { recs = await api(`/api/papers?pmids=${Object.keys(byPmid).join(",")}`); } catch { /* the list still shows the PMIDs */ }
+  const more = (t.paper_count || 0) - Object.keys(byPmid).length;
+  row.firstElementChild.innerHTML = `<ul class="term-papers-list">${Object.entries(byPmid).map(([pmid, ps]) => {
+    const r = recs[pmid] || {};
+    const layer = Math.min(...ps.map((p) => p.layer || 1));
+    return `<li><a href="https://pubmed.ncbi.nlm.nih.gov/${esc(pmid)}/" target="_blank" rel="noopener">${esc(r.title || "PMID " + pmid)}</a>
+      ${layer > 1 ? `<span class="layer-tag">layer ${layer}</span>` : ""}
+      <div class="meta">${esc(r.journal || "")} ${esc(r.year || "")} · PMID ${esc(pmid)} · ${kgLink("paper", pmid)}
+        for ${[...new Set(ps.map((p) => p.uniprot_id + (p.evidence ? " " + p.evidence : "")))].map(esc).join(", ")}</div></li>`;
+  }).join("")}</ul>${more > 0 ? `<p class="muted small">${more} more paper${more === 1 ? "" : "s"} in the knowledge graph: open the term ${kgLink("go", t.go_id)}.</p>` : ""}`;
+}
+
+$("#go-table").addEventListener("click", (e) => { const b = e.target.closest(".term-papers"); if (b) toggleTermPapers(b); });
 
 // GO hierarchy: the most specific terms that a majority of the neighbours carry, directly or through a
 // more specific term, each with its path from the root. Hidden without the hierarchy layer.
@@ -429,12 +458,20 @@ function renderLit(articles) {
   state.data.articles = articles;
   renderSummary();
   $("#n-lit").textContent = articles.length;
-  $("#lit-list").innerHTML = articles.map((a) => `<li>
+  // in layer order: the neighbours' papers, then the papers for the terms each further layer adds
+  const groups = {};
+  articles.forEach((a) => (groups[paperLayer(a.supports)] ||= []).push(a));
+  const keys = Object.keys(groups).map(Number).sort((x, y) => x - y);
+  const head = (k) => (keys.length > 1 ? `<li class="lit-head">${k === 1 ? "Layer 1 · the neighbours' GO terms"
+    : `Layer ${k} · GO terms first reached through layer-${k} proteins`} <span class="muted">(${groups[k].length})</span></li>` : "");
+  let n = 0;   // the headings are list items too: number the papers themselves
+  $("#lit-list").innerHTML = keys.map((k) => head(k) + groups[k].map((a) => `<li value="${++n}">
     <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(a.pmid)}/" target="_blank" rel="noopener">${esc(a.title || "PMID " + a.pmid)}</a>
     ${paperLayer(a.supports) > 1 ? `<span class="layer-tag" title="Behind a GO term the graph layers add: it concerns a layer-${paperLayer(a.supports)} protein, not a neighbour">layer ${paperLayer(a.supports)}</span>` : ""}
+    ${a.in_prompt === false ? `<span class="muted small" title="Listed for the terms the graph layers add; the model's prompt has room for MAX_PUBMED_RECORDS papers only">not sent to the model</span>` : ""}
     <div class="meta">${esc(a.journal || "")} ${esc(a.year || "")} · PMID ${esc(a.pmid)}${a.doi ? ` · doi:${esc(a.doi)}` : ""}
       ${a.supports?.length ? kgLink("paper", a.pmid) : ""}</div>
-    <div class="meta">${litSupports(a)}</div></li>`).join("")
+    <div class="meta">${litSupports(a)}</div></li>`).join("")).join("")
     || `<li class="muted">No papers are linked to the top GO terms in the knowledge graph (their annotations cite no PubMed paper).</li>`;
 }
 
@@ -510,7 +547,7 @@ function drawGraph() {
         c.top = Math.min(c.top, q.y);
       });
       const top = Math.min(...Object.values(cols).map((c) => c.top)) - 42;
-      ctx.font = "600 13px 'Instrument Sans', system-ui, sans-serif";
+      ctx.font = "600 13px system-ui, -apple-system, 'Segoe UI', sans-serif";
       ctx.fillStyle = cssVar("--muted");
       ctx.textAlign = "center";
       Object.entries(cols).forEach(([level, c]) => ctx.fillText(columns[level] || "", c.x, top));

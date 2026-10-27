@@ -153,6 +153,14 @@ def result_prompt(rid: str, user=Depends(auth.current_user)):
     return {"prompt": _visible(rid, user)["evidence"]["prompt"]}
 
 
+@app.get("/api/papers")
+async def papers(pmids: str = Query("", max_length=2000), user=Depends(auth.current_user)):
+    """Title, journal and year of the papers behind one GO term (the GO table's paper lists), from PubMed, cached."""
+    ids = [p for p in dict.fromkeys(x.strip() for x in pmids.split(",")) if p.isdigit()][:60]
+    recs = await literature.paper_records(ids) if ids else {}
+    return {p: {k: r.get(k) for k in ("title", "journal", "year", "doi")} for p, r in recs.items()}
+
+
 @app.get("/api/results/{rid}/literature")
 async def result_literature(rid: str, q: str = Query("", max_length=500), user=Depends(auth.current_user)):
     """Literature tab: PubMed, bioRxiv/medRxiv, Semantic Scholar and OpenAlex, independent of the knowledge graph."""

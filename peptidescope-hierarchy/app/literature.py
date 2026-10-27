@@ -213,15 +213,29 @@ async def gather(uniprot_ids, ranked):
     sem = asyncio.Semaphore(4)
     # graph layers: up to LAYER_PAPERS, and at most a third, of the papers go to the GO terms the layers add
     limit = settings.max_pubmed_records
-    reserve = min(settings.layer_papers, max(1, limit // 3)) if any(t.get("layer", 1) > 1 for t in ranked) else 0
+    layered = any(t.get("layer", 1) > 1 for t in ranked)
+    reserve = min(settings.layer_papers, max(1, limit // 3)) if layered else 0
     chosen, links = choose_papers(ranked, limit, reserve)
+    # and more papers for the terms the layers add, for the KG papers tab only (in_prompt False): the prompt is
+    # already full, more papers there would only shorten every abstract
+    # every layer gets its own: up to LAYER_EXTRA_PAPERS for the terms first reached in each layer (2, 3, 4)
+    extra = []
+    if layered and settings.layer_extra_papers:
+        for k in sorted({t.get("layer", 1) for t in ranked} - {1}):
+            pool = [t for t in ranked if t.get("layer", 1) == k]
+            more, more_links = choose_papers(pool, len(chosen) + len(extra) + 3 * settings.layer_extra_papers)
+            new = [p for p in more if p not in chosen and p not in extra][:settings.layer_extra_papers]
+            for p in new:
+                links[p] = links.get(p, []) + [e for e in more_links.get(p, []) if e not in links.get(p, [])]
+            extra += new
     async with httpx.AsyncClient(timeout=30, headers=HEADERS, follow_redirects=True) as client:
         recs, articles = await asyncio.gather(
-            asyncio.gather(*(fetch_uniprot(client, a, sem) for a in uniprot_ids)), fetch_pubmed(client, chosen))
+            asyncio.gather(*(fetch_uniprot(client, a, sem) for a in uniprot_ids)), fetch_pubmed(client, chosen + extra))
     proteins = {r["uniprot_id"]: r for r in recs}
     for a in articles:
         a["supports"] = links.get(a["pmid"], [])
         a["proteins"] = list(dict.fromkeys(s["uniprot_id"] for s in a["supports"]))
+        a["in_prompt"] = a["pmid"] in chosen
     return proteins, articles
 
 

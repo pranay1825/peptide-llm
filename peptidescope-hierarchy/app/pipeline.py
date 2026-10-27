@@ -177,13 +177,15 @@ async def annotate(raw_sequence, question, top_k, user, skip_exact=False):
     yield "evidence", {
         "proteins": protein_rows,
         "terms": shown_terms(ranked),
-        "articles": [{k: a.get(k) for k in ("pmid", "title", "journal", "year", "doi", "proteins", "supports")}
+        "articles": [{k: a.get(k) for k in ("pmid", "title", "journal", "year", "doi", "proteins", "supports", "in_prompt")}
                      for a in articles],
     }
 
     # 5. LLM synthesis
+    # the papers the LLM reads; the hierarchy app lists more for the added terms (in_prompt False)
+    prompt_articles = [a for a in articles if a.get("in_prompt", True)]
     prompt = fit_prompt(lambda chars, terms, arts: build_prompt(sequence, question, matches, found, ranked, proteins,
-                                                                arts, chars, kegg, hierarchy, near, terms), articles)
+                                                                arts, chars, kegg, hierarchy, near, terms), prompt_articles)
     evidence = {"sequence": sequence, "question": question, "prompt": prompt, "matches": protein_rows,
                 "terms": shown_terms(ranked), "articles": articles, "finetuned": retriever.finetuned,
                 "skipped": skipped, "kegg": kegg, "hierarchy": hierarchy, "closeness": near, "layers": layers}
