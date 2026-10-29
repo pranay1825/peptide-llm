@@ -3,6 +3,7 @@ Gemini, OpenRouter, OpenAI). Provider is chosen with LLM_PROVIDER in .env."""
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from urllib.parse import urlparse
 
 import httpx
@@ -74,9 +75,15 @@ def _extra(cfg):
     return {}
 
 
+@dataclass
+class Waiting:
+    """Yielded by stream_chat instead of text while it waits out the provider's rate limit, so the browser can say so."""
+    seconds: float
+
+
 async def stream_chat(messages, max_tokens=None, info=None):
-    """Yield the reply's text. If `info` is a dict, it gets the stream's finish_reason ("length" when
-    the reply ran into max_tokens and was cut off)."""
+    """Yield the reply's text, and a Waiting before each wait for a rate limit. If `info` is a dict, it gets the
+    stream's finish_reason ("length" when the reply ran into max_tokens and was cut off)."""
     cfg = settings.llm
     for attempt in range(3):
         try:
@@ -96,6 +103,7 @@ async def stream_chat(messages, max_tokens=None, info=None):
                 raise RuntimeError(f"the free {cfg['provider']} quota is used up for now "
                                    f"(retry in about {wait:.0f} s)") from e
             log.warning("LLM rate limited; retrying in %.0f s", wait)
+            yield Waiting(wait)
             await asyncio.sleep(wait)
     think = ThinkFilter()
     async for chunk in stream:

@@ -29,6 +29,10 @@ SHORTER = ((800, 25), (500, 25), (300, 25), (300, 18), (150, 18), (150, 12))
 CONTINUE_MIN_TAIL = 1500        # characters of a cut-off answer always sent back, so the model sees where it stopped
 CONTINUE_TOKENS = 1000          # reply room kept for each continuation; the rest of the budget shows the answer so far
 CONTINUE_MIN_TOKENS = 200       # a continuation with less room than this is not worth asking for
+FOLLOWUP_TOKENS = 700           # reply room for a follow-up question
+FOLLOWUP_MIN_TOKENS = 300       # a follow-up with less room than this is not sent
+FOLLOWUP_MIN_ANSWER = 1500      # characters of the annotation always sent with a follow-up, so the model sees what it said
+TEMPLATE_CHARS = 300            # the chat template's tokens around the messages (gpt-oss: about 80), as characters
 HEADING = re.compile(r"^(#{1,6}\s+.+|\*\*[^*]+\*\*)\s*$")    # a markdown heading, or a bold line used as one
 
 # Similarity warning, from the held-out evaluation (Evaluation - GO Prediction Accuracy: 6,024 Swiss-Prot
@@ -100,6 +104,11 @@ class ResultStore:
 
 
 store = ResultStore(settings.cache_db)
+
+
+def wait_event(w):
+    """What the browser shows while llm.stream_chat waits out the provider's rate limit (an llm.Waiting)."""
+    return {"seconds": round(w.seconds), "provider": settings.llm["provider"]}
 
 
 def shown_terms(ranked, n=40, papers=12):
@@ -182,6 +191,9 @@ async def annotate(raw_sequence, question, top_k, user, skip_exact=False):
     try:
         async for text in llm.stream_chat([{"role": "system", "content": SYSTEM},
                                            {"role": "user", "content": prompt}], info=info):
+            if isinstance(text, llm.Waiting):
+                yield "wait", wait_event(text)
+                continue
             answer += text
             yield "token", {"text": text}
     except Exception as e:
@@ -259,6 +271,9 @@ async def continue_answer(rid, user):
     added, head, info = "", "", {}
     try:
         async for text in llm.stream_chat(messages, max_tokens=max_tokens, info=info):
+            if isinstance(text, llm.Waiting):
+                yield "wait", wait_event(text)
+                continue
             if head is not None:        # hold the opening back until any repeat can be dropped (rejoin)
                 head += text
                 if len(head) < 80:
@@ -301,6 +316,49 @@ def fit_prompt(build, articles):
     return prompt
 
 
+def shorten(answer, limit):
+    """The answer within limit characters: its opening and its end (where the conclusions are), cut at line
+    boundaries, with a note in between naming the sections left out. A follow-up sends the evidence prompt whole,
+    so what the left-out middle drew on is still there."""
+    if len(answer) <= limit:
+        return answer
+
+    def note(middle):
+        left = [h.strip("#* ") for h in middle.splitlines() if HEADING.match(h.strip())]
+        return ("\n[Part of this answer is left out here to fit the request limit"
+                + (f", including: {'; '.join(left)}" if left else "") + ".]\n\n")
+
+    keep = max(limit - len(note(answer)), 0) // 2       # a note never names more headings than the whole answer has
+    head, tail = answer[:keep], (answer[len(answer) - keep:] if keep else "")
+    i, j = head.rfind("\n"), tail.find("\n")
+    head = head[:i + 1] if i >= keep // 2 else head
+    tail = tail[j + 1:] if 0 <= j <= keep // 2 else tail
+    return head + note(answer[len(head):len(answer) - len(tail)]) + tail
+
+
+def fit_follow_up(prompt, answer, turns, sent):
+    """(answer, earlier turns, reply max_tokens) for a follow-up request within settings.llm_token_limit (Groq's free
+    tier: 8,000 tokens a request, prompt + reply; a long annotation plus the evidence prompt otherwise goes over).
+    The evidence prompt and the new question always go whole, and the reply keeps FOLLOWUP_TOKENS. When the rest
+    does not fit, the older earlier exchange goes first, then the answer is shortened (shorten); the last exchange
+    goes too when even FOLLOWUP_MIN_ANSWER characters of the answer would not fit beside it. Below that, the reply's
+    room shrinks."""
+    room = settings.llm_token_limit * CHARS_PER_TOKEN - len(SYSTEM) - len(prompt) - len(sent) - TEMPLATE_CHARS
+
+    def size(ts):
+        return sum(len(t.get("sent", t["content"])) for t in ts)
+
+    def free(ts):           # characters left for the answer beside these turns and the reply
+        return room - FOLLOWUP_TOKENS * CHARS_PER_TOKEN - size(ts)
+
+    while len(turns) > 2 and free(turns) < len(answer):
+        turns = turns[2:]
+    if turns and free(turns) < min(len(answer), FOLLOWUP_MIN_ANSWER):
+        turns = []
+    answer = shorten(answer, int(max(free(turns), FOLLOWUP_MIN_ANSWER)))
+    return answer, turns, min(FOLLOWUP_TOKENS, int((room - size(turns) - len(answer)) / CHARS_PER_TOKEN))
+
+
 async def follow_up(rid, message, user):
     r = store.get(rid)
     if not r:
@@ -309,17 +367,28 @@ async def follow_up(rid, message, user):
     # Keep the system message and evidence prompt byte-identical to the original run, so a
     # local llama.cpp server can reuse its cached prompt instead of re-reading ~4k tokens.
     # The follow-up rules travel with each question instead.
+    sent = f"{FOLLOWUP_RULES}\n\nFollow-up question: {message}"
+    # The last two exchanges at most, and everything within LLM_TOKEN_LIMIT
+    earlier = r["chat"][-4:]
+    answer, turns, max_tokens = fit_follow_up(r["evidence"]["prompt"], r["answer"], earlier, sent)
+    if max_tokens < FOLLOWUP_MIN_TOKENS:
+        yield "error", {"message": "The evidence prompt leaves no room for a follow-up within LLM_TOKEN_LIMIT."}
+        return
+    if answer != r["answer"] or len(turns) < len(earlier):
+        log.info("follow-up shortened to fit LLM_TOKEN_LIMIT: answer %d of %d characters, %d of %d earlier turns, "
+                 "reply %d tokens", len(answer), len(r["answer"]), len(turns), len(earlier), max_tokens)
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": r["evidence"]["prompt"]},
-                {"role": "assistant", "content": r["answer"]}]
-    # Last two exchanges only: evidence (~4k tokens) + answer + history must fit an 8k local context.
-    for turn in r["chat"][-4:]:
+                {"role": "assistant", "content": answer}]
+    for turn in turns:
         messages.append({"role": turn["role"], "content": turn.get("sent", turn["content"])})
-    sent = f"{FOLLOWUP_RULES}\n\nFollow-up question: {message}"
     messages.append({"role": "user", "content": sent})
     reply = ""
     try:
-        async for text in llm.stream_chat(messages, max_tokens=700):
+        async for text in llm.stream_chat(messages, max_tokens=max_tokens):
+            if isinstance(text, llm.Waiting):
+                yield "wait", wait_event(text)
+                continue
             reply += text
             yield "token", {"text": text}
     except Exception as e:

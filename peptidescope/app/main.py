@@ -54,8 +54,8 @@ def sse(gen):
 
 
 class Login(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=200)
 
 
 class AnnotateRequest(BaseModel):
@@ -87,9 +87,10 @@ def set_session_cookie(resp, value, max_age):
 
 
 @app.post("/api/login")
-def login(body: Login):
-    # Strip stray spaces picked up when copying a password from a terminal or email.
-    user = auth.check_login(body.username.strip(), body.password.strip())
+def login(body: Login, request: Request):
+    # Strip stray spaces picked up when copying a password from a terminal or email. Behind the dev tunnel the
+    # address is the visitor's when the tunnel forwards it (X-Forwarded-For), else the tunnel's own.
+    user = auth.login(body.username.strip(), body.password.strip(), request.client.host if request.client else "?")
     if not user:
         raise HTTPException(401, "Wrong username or password.")
     resp = JSONResponse(user)
@@ -250,6 +251,7 @@ async def kg_pathway(map_id: str, offset: int = Query(0, ge=0), user=Depends(aut
 @app.post("/api/results/{rid}/chat")
 async def chat(rid: str, body: ChatRequest, user=Depends(auth.current_user)):
     _visible(rid, user)
+    auth.check_rate(user)
     return sse(pipeline.follow_up(rid, body.message.strip(), user["username"]))
 
 

@@ -753,6 +753,9 @@ $("#search-sources").addEventListener("click", (e) => {
 });
 
 // ---------- run ----------
+// "wait" events: the provider's per-minute limit is used up and the server retries after a pause (llm.stream_chat)
+const waitText = (d) => `The model's per-minute limit (${d.provider}) is used up: trying again in about ${d.seconds} s`;
+
 $("#examples").innerHTML = EXAMPLES.map((x, i) => `<button type="button" data-i="${i}">${esc(x.label)}</button>`).join("");
 $("#examples").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) $("#seq").value = EXAMPLES[b.dataset.i].seq; });
 
@@ -781,6 +784,8 @@ $("#query-form").addEventListener("submit", async (e) => {
         renderGo(d.terms); renderProteins(d.proteins); renderLit(d.articles);
         setStage("evidence", "done"); setStage("llm", "active");
         ansEl.innerHTML = `<p class="muted cursor">Writing the annotation from the evidence</p>`;
+      } else if (ev === "wait") {
+        ansEl.innerHTML = `<p class="muted cursor">${esc(waitText(d))}, then writing the annotation</p>`;
       } else if (ev === "token") {
         answer += d.text; ansEl.innerHTML = md(answer); ansEl.lastElementChild?.classList.add("cursor");
       } else if (ev === "done") {
@@ -817,10 +822,13 @@ $("#chat-form").addEventListener("submit", async (e) => {
   try {
     await stream(`/api/results/${state.resultId}/chat`, { message: msg }, (ev, d) => {
       if (ev === "token") { reply += d.text; out.innerHTML = md(reply); }
+      if (ev === "wait") out.innerHTML = `<span class="muted">${esc(waitText(d))}…</span>`;
       if (ev === "error") banner(d.message, true);
     });
   } catch (err) { banner(err.message, true); }
   out.classList.remove("cursor"); state.busy = false;
+  // nothing came back (refused, e.g. the hourly limit, or the model failed): the question goes back in the box
+  if (!reply) { out.previousElementSibling.remove(); out.remove(); if (!$("#chat-input").value) $("#chat-input").value = msg; }
 });
 
 // Resume an answer cut off by the length limit: the server trims it back to its last complete line
@@ -834,6 +842,7 @@ $("#continue-btn").addEventListener("click", async () => {
   try {
     await stream(`/api/results/${state.resultId}/continue`, {}, (ev, d) => {
       if (ev === "resume") answer = d.answer;
+      else if (ev === "wait") $("#continue-btn").textContent = `Waiting about ${d.seconds} s (model's per-minute limit)…`;
       else if (ev === "token") {
         answer += d.text; added = true;
         ansEl.innerHTML = md(answer); ansEl.lastElementChild?.classList.add("cursor");
