@@ -17,5 +17,5 @@ finetune_checkpoint_epoch8.pt	pipeline/Step 4 - Finetuning/checkpoints/finetune_
 finetune_checkpoint_epoch9.pt	pipeline/Step 4 - Finetuning/checkpoints/finetune_checkpoint_epoch9.pt	147960772	ef1270c1ca7c1d4f321d25644d8a9f47fe81af4ccd8b8f6dcb2fd162cafc1152
 embeddings_finetuned.npy	pipeline/Step 5 - Vector DB (Finetuned Embeddings + FAISS)/finetuned_embeddings/embeddings_finetuned.npy	1099812608	fdded93fd4cd3bc92c480c114c40aa6723a96c0baa242b69bae7acc434ad391b
 swissprot_finetuned.faiss	pipeline/Step 5 - Vector DB (Finetuned Embeddings + FAISS)/vector_db/swissprot_finetuned.faiss	1099812525	8c8e08310555f5539ffa884e70678f3893fbb65e28b31a036636b7e22892c526
-kg.sqlite	peptidescope/data/kg.sqlite	105312256	d0f7e7b8b15551ad4c8e63a89821840f4344a3e353efdb04406426b50ebedfc5
+kg.sqlite	peptidescope/data/kg.sqlite	149602304	3684c97a89624b76564b2748e211edd24ed5665892d9872ded79cf4ac1e21cf6
 go-basic.obo.gz	pipeline/Step 7c - GO Hierarchy in the Knowledge Graph/go-basic.obo	32227785	b08d45b268b8c24ccb2513dbbbc7d4df9f6521c099b413f79eb31e06e0fa3bcc
